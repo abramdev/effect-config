@@ -1,0 +1,6 @@
+[install.scopes]
+"@effect" = "https://registry.npmjs.org"
+
+[build]
+target = "node"
+format = "esm"

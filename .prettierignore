@@ -1,0 +1,18 @@
+# 依赖目录
+node_modules
+dist
+build
+
+# 构建产物
+*.min.js
+*.min.ts
+
+# 临时文件
+coverage
+*.log
+.vscode
+.idea
+
+# 其他
+.oxfmtrc.json
+prettier.config.mjs
