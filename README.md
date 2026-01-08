@@ -2,6 +2,8 @@
 
 A configuration management library based on Effect JS, providing type-safe configuration persistence for Node.js and Electron applications.
 
+> **Note**: This project is currently under development and APIs may change.
+
 ## Features
 
 - ✅ **Type Safety**: Full TypeScript type support
