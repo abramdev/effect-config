@@ -49,5 +49,20 @@
     "effect-ts",
     "typescript"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abramdev/electron-effect-config.git"
+  },
+  "homepage": "https://github.com/abramdev/electron-effect-config#readme",
+  "bugs": {
+    "url": "https://github.com/abramdev/electron-effect-config/issues"
+  },
+  "author": "abramdev <abramdev@163.com>",
+  "funding": "https://github.com/sponsors/abramdev",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "sideEffects": false
 }
