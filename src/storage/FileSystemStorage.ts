@@ -3,10 +3,10 @@
 import type { ConfigOptions, ConfigError, Storage } from '../types'
 import { ConfigValidationError, EncryptionError, MigrationError, ConfigParseError } from '../types'
 import type { MigrationFunction } from '../types'
-import { isFlatValue } from '../file'
+import { isFlatValue, writeFileAtomic, type WriteFileAtomicOptions } from '../file'
 import { deriveKey, encrypt, decrypt } from '../crypto'
 import { runMigrations } from '../migration'
-import { writeFileAtomic, type WriteFileAtomicOptions } from '../file'
+import { validateFlatStructure } from '../validation'
 
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
@@ -56,30 +56,6 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
    */
   constructor(config: FileSystemStorageConfig) {
     this.config = config
-  }
-
-  /**
-   * 验证配置对象是否为扁平结构
-   *
-   * @param config - 配置对象
-   * @returns 如果结构无效则返回失败 Effect，错误类型为 ConfigValidationError
-   */
-  private validateFlatStructure = (
-    config: Record<string, unknown>,
-  ): Effect.Effect<void, ConfigValidationError> => {
-    const entries = Object.entries(config)
-    for (const [key, value] of entries) {
-      if (!isFlatValue(value)) {
-        return Effect.fail(
-          new ConfigValidationError({
-            message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
-            key,
-            value,
-          }),
-        )
-      }
-    }
-    return Effect.void
   }
 
   /**
@@ -163,7 +139,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
         merged = decoded
       }
 
-      yield* config.validateFlatStructure(merged)
+      yield* validateFlatStructure(merged)
 
       if (options?.migrations && options?.configVersion) {
         merged = yield* runMigrations(merged, options.configVersion, options.migrations)

@@ -10,6 +10,7 @@ export {
 } from './file'
 export { deriveKey, encrypt, decrypt } from './crypto'
 export { runMigrations } from './migration'
+export { validateFlatStructure } from './validation'
 export type {
   Config,
   ConfigOptions,
