@@ -101,7 +101,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
     const autoSave = mergedOptions.autoSave ?? true
 
     /** 初始配置值 */
-    const initialConfig = yield* loadConfigFromFile(configPath, defaults, schema)
+    const initialConfig = yield* loadConfigFromFile(configPath, defaults, schema, mergedOptions)
 
     /** 存储配置的引用 */
     const storeRef = yield* Ref.make<T>(initialConfig)
@@ -138,7 +138,9 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @throws PlatformError 文件操作失败时抛出
      */
     const save = (): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
-      Ref.get(storeRef).pipe(Effect.flatMap((store) => saveConfigToFile(configPath, store)))
+      Ref.get(storeRef).pipe(
+        Effect.flatMap((store) => saveConfigToFile(configPath, store, mergedOptions)),
+      )
 
     /**
      * 防抖保存配置到文件
@@ -326,7 +328,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
      */
     const reload = (): Effect.Effect<void, ConfigError, FileSystemInterface> =>
       Effect.gen(function* () {
-        const loadedConfig = yield* loadConfigFromFile(configPath, defaults, schema)
+        const loadedConfig = yield* loadConfigFromFile(configPath, defaults, schema, mergedOptions)
         yield* Ref.set(storeRef, loadedConfig)
       })
 
@@ -521,6 +523,31 @@ export const makeConfig = <T extends Record<string, unknown>>(
         }),
       )
 
+    /**
+     * 获取指定前缀的所有配置项
+     *
+     * 返回以该前缀开头的键构建的对象，自动移除前缀
+     *
+     * @param prefix - 配置键前缀（例如："app"）
+     * @returns 包含所有匹配键值对的对象
+     */
+    const getGroup = (
+      prefix: string,
+    ): Effect.Effect<Record<string, FlatConfigValue>, never, never> =>
+      Ref.get(storeRef).pipe(
+        Effect.map((store) => {
+          const result: Record<string, FlatConfigValue> = {}
+          const prefixWithDot = `${prefix}.`
+          for (const [key, value] of Object.entries(store)) {
+            if (key.startsWith(prefixWithDot)) {
+              const newKey = key.slice(prefixWithDot.length)
+              result[newKey] = value as FlatConfigValue
+            }
+          }
+          return result
+        }),
+      )
+
     return {
       get,
       set,
@@ -535,6 +562,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
       deleteMultiple,
       onChangeStream,
       onAnyChangeStream,
+      getGroup,
     }
   })
 }

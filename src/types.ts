@@ -35,7 +35,39 @@ export interface ConfigChangeEvent<T extends Record<string, unknown>> {
 /**
  * 所有可能的配置错误的联合类型
  */
-export type ConfigError = PlatformError | ParseError | ConfigValidationError
+export type ConfigError =
+  | PlatformError
+  | ParseError
+  | ConfigValidationError
+  | EncryptionError
+  | MigrationError
+
+/**
+ * 加密错误
+ */
+export class EncryptionError extends Data.TaggedError('EncryptionError')<{
+  readonly message: string
+  readonly operation: 'encrypt' | 'decrypt' | 'deriveKey'
+}> {}
+
+/**
+ * 迁移错误
+ */
+export class MigrationError extends Data.TaggedError('MigrationError')<{
+  readonly message: string
+  readonly fromVersion: string | number
+  readonly toVersion: string | number
+}> {}
+
+/**
+ * 缓存策略
+ */
+export type CacheStrategy = 'memory' | 'none'
+
+/**
+ * 迁移函数类型
+ */
+export type MigrationFunction<T = unknown> = (oldData: T) => Effect.Effect<T, ConfigError>
 
 export interface ConfigOptions<T extends Record<string, unknown>> {
   /** 默认配置值（可选） */
@@ -50,12 +82,14 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly projectVersion?: string
   /** 配置文件目录（默认："~/.config/app"） */
   readonly cwd?: string
-  /** 加密密钥（尚未实现） */
+  /** 加密密钥（字符串将使用 PBKDF2 派生，或直接提供 Uint8Array） */
   readonly encryptionKey?: string | Uint8Array
   /** 文件扩展名（默认："json"） */
   readonly fileExtension?: string
-  /** 是否清除无效配置文件（尚未实现） */
+  /** 是否在配置无效时清除文件并使用默认值（默认：false） */
   readonly clearInvalidConfig?: boolean
+  /** 点表示法访问控制（扁平结构下此选项无影响，点始终作为普通字符处理） */
+  readonly accessPropertiesByDotNotation?: boolean
   /** 是否监听文件变更（默认：false） */
   readonly watch?: boolean
   /** 自动保存的防抖时间（毫秒，默认：0，无防抖） */
@@ -66,6 +100,16 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly eventQueueCapacity?: number
   /** 是否使用滑动策略处理事件（默认：false，使用无界队列） */
   readonly useSlidingEvents?: boolean
+  /** 配置版本号（用于迁移管理） */
+  readonly configVersion?: string | number
+  /** 迁移函数映射（版本号 -> 迁移函数） */
+  readonly migrations?: Record<string | number, MigrationFunction>
+  /** 自定义序列化函数（Effect 类型，支持异步和错误处理） */
+  readonly serialize?: (data: T) => Effect.Effect<string, never>
+  /** 自定义反序列化函数（Effect 类型，支持异步和错误处理） */
+  readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
+  /** 缓存策略（默认："memory"） */
+  readonly cache?: CacheStrategy
 }
 
 /**
@@ -126,6 +170,13 @@ export interface Config<T extends Record<string, unknown>, R = never> {
    * @returns 返回布尔值，表示键是否存在
    */
   readonly has: (key: string) => Effect.Effect<boolean, never, R>
+  /**
+   * 获取指定前缀的所有配置项
+   * 返回以该前缀开头的键构建的对象，自动移除前缀
+   * @param prefix - 配置键前缀（例如："app"）
+   * @returns 包含所有匹配键值对的对象
+   */
+  readonly getGroup: (prefix: string) => Effect.Effect<Record<string, FlatConfigValue>, never, R>
   /**
    * 手动保存配置到文件
    * @returns 保存操作的 Effect

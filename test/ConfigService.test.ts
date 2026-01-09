@@ -454,4 +454,63 @@ describe('ConfigService', () => {
     )
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
+
+  it('应该支持加密配置', async () => {
+    const program = Effect.gen(function* () {
+      const config = yield* ConfigTag
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+
+      yield* config.set('secret', '🔐 加密数据')
+      const value = yield* config.get('secret')
+
+      expect(Option.isSome(value)).toBe(true)
+      if (Option.isSome(value)) {
+        expect(value.value).toBe('🔐 加密数据')
+      }
+
+      const configPath = path.join(tempDir, 'config.json')
+      const content = yield* fs.readFileString(configPath)
+      const parsed = JSON.parse(content)
+      expect(parsed.data).toBeDefined()
+      expect(parsed.iv).toBeDefined()
+      expect(parsed.authTag).toBeDefined()
+    })
+
+    const layer = Layer.mergeAll(
+      ConfigLayer<any>({
+        cwd: tempDir,
+        encryptionKey: 'test-encryption-key-32-bytes!!',
+      }) as any,
+      FileSystemLive as any,
+      PathLive as any,
+    )
+    await Effect.runPromise(program.pipe(Effect.provide(layer)))
+  })
+
+  it('应该支持 getGroup 获取配置组', async () => {
+    const program = Effect.gen(function* () {
+      const config = yield* ConfigTag
+
+      yield* config.set('app.name', 'MyApp')
+      yield* config.set('app.version', '1.0.0')
+      yield* config.set('app.author', 'abramdev')
+      yield* config.set('theme.color', 'dark')
+
+      const appConfig = yield* config.getGroup('app')
+
+      expect(appConfig).toEqual({
+        name: 'MyApp',
+        version: '1.0.0',
+        author: 'abramdev',
+      })
+    })
+
+    const layer = Layer.mergeAll(
+      ConfigLayer<any>({ cwd: tempDir }) as any,
+      FileSystemLive as any,
+      PathLive as any,
+    )
+    await Effect.runPromise(program.pipe(Effect.provide(layer)))
+  })
 })
