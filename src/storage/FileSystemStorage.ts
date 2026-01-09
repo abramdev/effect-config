@@ -94,8 +94,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
           try: () => JSON.parse(content) as any,
           catch: (error) =>
             new ConfigParseError({
-              message: `解析加密数据失败: ${error}`,
-              content,
+              message: `解析加密数据失败 [${configPath}]: ${error}`,
+              content: content.substring(0, 200), // 限制内容长度避免错误信息过长
             }),
         })
 
@@ -126,8 +126,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
           try: () => JSON.parse(content),
           catch: (error) =>
             new ConfigParseError({
-              message: `解析配置失败: ${error}`,
-              content,
+              message: `解析配置失败 [${configPath}]: ${error}`,
+              content: content.substring(0, 200),
             }),
         })
       }
@@ -180,7 +180,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
           try: () => JSON.stringify(config, null, 2),
           catch: (error) =>
             new ConfigParseError({
-              message: `序列化配置失败: ${error}`,
+              message: `序列化配置失败 [${configPath}]: ${error}`,
+              content: JSON.stringify(config, null, 2).substring(0, 200),
             }),
         })
       }
@@ -201,7 +202,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
           try: () => JSON.stringify(encryptedContainer, null, 2),
           catch: (error) =>
             new ConfigParseError({
-              message: `序列化加密数据失败: ${error}`,
+              message: `序列化加密数据失败 [${configPath}]: ${error}`,
+              content: JSON.stringify(encryptedContainer, null, 2).substring(0, 200),
             }),
         })
       }
