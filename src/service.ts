@@ -29,27 +29,7 @@ import type { Path as PathInterface } from '@effect/platform/Path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
-import { getConfigPath, loadConfigFromFile, saveConfigToFile } from './configFile'
-
-/**
- * 验证值是否为扁平结构
- * 仅允许基本类型、null 和数组
- *
- * @param value - 待验证的值
- * @returns 如果是扁平结构返回 true，否则返回 false
- */
-const isFlatValue = (value: unknown): boolean => {
-  if (value === null) {
-    return true
-  }
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return true
-  }
-  if (Array.isArray(value)) {
-    return value.every(isFlatValue)
-  }
-  return false
-}
+import { getConfigPath, loadConfigFromFile, saveConfigToFile, isFlatValue } from './file'
 
 /**
  * 创建配置服务实例
@@ -106,11 +86,10 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /** 存储配置的引用 */
     const storeRef = yield* Ref.make<T>(initialConfig)
 
-    /** 防抖保存操作的队列 */
-    const saveQueue = yield* Queue.unbounded<void>()
-
     /** 防抖定时器 Fiber 的引用 */
-    const timerRef = yield* Ref.make<Option.Option<Fiber.RuntimeFiber<void, any>>>(Option.none())
+    const timerRef = yield* Ref.make<Option.Option<Fiber.RuntimeFiber<void, ConfigError>>>(
+      Option.none(),
+    )
 
     /** 变更监听器的引用 */
     const listenersRef = yield* Ref.make<Map<string, Set<OnDidChangeCallback<FlatConfigValue>>>>(
@@ -120,11 +99,20 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /** 全局变更监听器的引用 */
     const globalListenersRef = yield* Ref.make<Set<OnDidAnyChangeCallback<T>>>(new Set())
 
+    /** PubSub 事件队列容量 */
+    const eventCapacity = mergedOptions.eventQueueCapacity ?? 1000
+    /** 是否使用滑动策略处理事件 */
+    const useSliding = mergedOptions.useSlidingEvents ?? false
+
     /** 特定键变更事件的 PubSub */
-    const keyEventPubSub = yield* PubSub.unbounded<ConfigChangeEvent<T>>()
+    const keyEventPubSub = yield* useSliding
+      ? PubSub.sliding<ConfigChangeEvent<T>>(eventCapacity)
+      : PubSub.bounded<ConfigChangeEvent<T>>(eventCapacity)
 
     /** 全局变更事件的 PubSub */
-    const globalEventPubSub = yield* PubSub.unbounded<ConfigChangeEvent<T>>()
+    const globalEventPubSub = yield* useSliding
+      ? PubSub.sliding<ConfigChangeEvent<T>>(eventCapacity)
+      : PubSub.bounded<ConfigChangeEvent<T>>(eventCapacity)
 
     /** 文件系统实例 */
     const fs = yield* FileSystemTag
@@ -137,10 +125,15 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @returns 保存操作的 Effect
      * @throws PlatformError 文件操作失败时抛出
      */
-    const save = (): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
-      Ref.get(storeRef).pipe(
-        Effect.flatMap((store) => saveConfigToFile(configPath, store, mergedOptions)),
-      )
+    const save = (): Effect.Effect<
+      void,
+      ConfigError,
+      FileSystemInterface | PathInterface | ScopeInterface
+    > =>
+      Effect.gen(function* () {
+        const store = yield* Ref.get(storeRef)
+        yield* saveConfigToFile(configPath, store, mergedOptions)
+      })
 
     /**
      * 防抖保存配置到文件
@@ -152,7 +145,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
     const debouncedSave = (): Effect.Effect<
       void,
       ConfigError,
-      FileSystemInterface | PathInterface
+      FileSystemInterface | PathInterface | ScopeInterface
     > =>
       Effect.gen(function* () {
         // 取消任何现有定时器
@@ -182,6 +175,14 @@ export const makeConfig = <T extends Record<string, unknown>>(
       Effect.gen(function* () {
         const currentConfig = yield* Ref.get(storeRef)
 
+        // 定义变更事件
+        const event: ConfigChangeEvent<T> = {
+          key,
+          newValue,
+          oldValue,
+          config: currentConfig,
+        }
+
         // 通知特定键监听器（旧的回调系统）
         const listeners = yield* Ref.get(listenersRef)
         const keyListeners = listeners.get(key)
@@ -194,21 +195,10 @@ export const makeConfig = <T extends Record<string, unknown>>(
         // 通知全局监听器（旧的回调系统）
         const globalListeners = yield* Ref.get(globalListenersRef)
         for (const callback of globalListeners) {
-          yield* Effect.sync(() => {
-            const currentConfigPartial = { [key]: newValue } as Partial<T>
-            const oldConfigPartial =
-              oldValue !== undefined ? ({ [key]: oldValue } as Partial<T>) : {}
-            callback(currentConfigPartial as T, oldConfigPartial as T)
-          })
+          yield* Effect.sync(() => callback(event))
         }
 
         // 发布到 PubSub（新的事件系统）
-        const event: ConfigChangeEvent<T> = {
-          key,
-          newValue,
-          oldValue,
-          config: currentConfig,
-        }
         yield* PubSub.publish(keyEventPubSub, event)
         yield* PubSub.publish(globalEventPubSub, event)
       })
@@ -245,7 +235,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
     const set = (
       key: string,
       value: FlatConfigValue,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
       Effect.gen(function* () {
         if (!isFlatValue(value)) {
           yield* Effect.fail(
@@ -278,12 +268,17 @@ export const makeConfig = <T extends Record<string, unknown>>(
      */
     const remove = (
       key: string,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
       Effect.gen(function* () {
+        const oldValue = yield* Ref.get(storeRef).pipe(Effect.map((store) => store[key as keyof T]))
+
         yield* Ref.update(storeRef, (store) => {
           const { [key]: _, ...rest } = store as any
           return rest as T
         })
+
+        yield* notifyChange(key, undefined, oldValue as FlatConfigValue | undefined)
+
         if (autoSave) {
           yield* debouncedSave()
         }
@@ -297,9 +292,48 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @returns 清空操作的 Effect
      * @throws PlatformError 文件操作失败时抛出
      */
-    const clear = (): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+    const clear = (): Effect.Effect<
+      void,
+      ConfigError,
+      FileSystemInterface | PathInterface | ScopeInterface
+    > =>
       Effect.gen(function* () {
+        // 获取当前配置用于比较
+        const currentConfig = yield* Ref.get(storeRef)
+
+        // 比较变更
+        const changes: Array<{
+          key: string
+          newValue: FlatConfigValue | undefined
+          oldValue: FlatConfigValue | undefined
+        }> = []
+
+        for (const key of Object.keys(currentConfig)) {
+          const oldValue = currentConfig[key as keyof T] as FlatConfigValue
+          const newValue = defaults[key] as FlatConfigValue | undefined
+
+          // 只有值发生变化时才记录
+          if (oldValue !== newValue) {
+            changes.push({ key, newValue, oldValue })
+          }
+        }
+
+        // 检查新增的键（存在于 defaults 但不存在于当前配置）
+        for (const key of Object.keys(defaults)) {
+          if (!(key in currentConfig)) {
+            const newValue = defaults[key] as FlatConfigValue
+            changes.push({ key, newValue, oldValue: undefined })
+          }
+        }
+
+        // 更新存储为默认值
         yield* Ref.set(storeRef, defaults)
+
+        // 通知所有变更
+        for (const change of changes) {
+          yield* notifyChange(change.key, change.newValue, change.oldValue)
+        }
+
         if (autoSave) {
           yield* debouncedSave()
         }
@@ -328,8 +362,44 @@ export const makeConfig = <T extends Record<string, unknown>>(
      */
     const reload = (): Effect.Effect<void, ConfigError, FileSystemInterface> =>
       Effect.gen(function* () {
+        // 获取当前配置用于比较
+        const currentConfig = yield* Ref.get(storeRef)
+
+        // 从文件加载新配置
         const loadedConfig = yield* loadConfigFromFile(configPath, defaults, schema, mergedOptions)
+
+        // 比较变更
+        const changes: Array<{
+          key: string
+          newValue: FlatConfigValue | undefined
+          oldValue: FlatConfigValue | undefined
+        }> = []
+
+        for (const key of Object.keys(loadedConfig)) {
+          const oldValue = currentConfig[key as keyof T] as FlatConfigValue | undefined
+          const newValue = loadedConfig[key as keyof T] as FlatConfigValue | undefined
+
+          // 只有值发生变化时才记录
+          if (oldValue !== newValue) {
+            changes.push({ key, newValue, oldValue })
+          }
+        }
+
+        // 检查被删除的键
+        for (const key of Object.keys(currentConfig)) {
+          if (!(key in loadedConfig)) {
+            const oldValue = currentConfig[key as keyof T] as FlatConfigValue
+            changes.push({ key, newValue: undefined, oldValue })
+          }
+        }
+
+        // 更新存储
         yield* Ref.set(storeRef, loadedConfig)
+
+        // 通知所有变更
+        for (const change of changes) {
+          yield* notifyChange(change.key, change.newValue, change.oldValue)
+        }
       })
 
     if (shouldWatch) {
@@ -338,8 +408,15 @@ export const makeConfig = <T extends Record<string, unknown>>(
           Stream.runForEach((event) => {
             if (event._tag === 'Update' || event._tag === 'Create') {
               return reload().pipe(
-                Effect.catchAll((error) => Effect.logError(`Failed to reload config: ${error}`)),
+                Effect.catchAllCause((cause) =>
+                  Effect.logError(`Failed to reload config: ${cause}`),
+                ),
               )
+            }
+            if (event._tag === 'Remove') {
+              // 文件被删除时，保持当前状态，不重新加载
+              // 这样即使配置文件被意外删除，内存中的配置仍然可用
+              return Effect.log(`配置文件已删除，保持内存中的配置状态`)
             }
             return Effect.void
           }),
@@ -362,8 +439,8 @@ export const makeConfig = <T extends Record<string, unknown>>(
           return listeners
         })
 
-        const unsubscribe: Unsubscribe = () => {
-          Ref.update(listenersRef, (listeners) => {
+        return Effect.gen(function* () {
+          yield* Ref.update(listenersRef, (listeners) => {
             const keyListeners = listeners.get(key)
             if (keyListeners) {
               keyListeners.delete(callback)
@@ -372,10 +449,8 @@ export const makeConfig = <T extends Record<string, unknown>>(
               }
             }
             return listeners
-          }).pipe(Effect.runSync)
-        }
-
-        return unsubscribe
+          })
+        })
       })
 
     /**
@@ -390,14 +465,12 @@ export const makeConfig = <T extends Record<string, unknown>>(
           return listeners
         })
 
-        const unsubscribe: Unsubscribe = () => {
-          Ref.update(globalListenersRef, (listeners) => {
+        return Effect.gen(function* () {
+          yield* Ref.update(globalListenersRef, (listeners) => {
             listeners.delete(callback)
             return listeners
-          }).pipe(Effect.runSync)
-        }
-
-        return unsubscribe
+          })
+        })
       })
 
     /**
@@ -405,7 +478,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
      */
     const setMultiple = (
       items: Record<string, FlatConfigValue>,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
       Effect.gen(function* () {
         // 先验证所有项
         for (const [key, value] of Object.entries(items)) {
@@ -452,7 +525,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
      */
     const deleteMultiple = (
       keys: string[],
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
       Effect.gen(function* () {
         // 获取旧值用于通知
         const oldValues = yield* Ref.get(storeRef).pipe(
@@ -467,7 +540,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
 
         // 一次性删除所有项
         yield* Ref.update(storeRef, (store) => {
-          const newStore = { ...(store as any) }
+          const newStore: Record<string, unknown> = { ...store }
           for (const key of keys) {
             delete newStore[key]
           }
@@ -478,8 +551,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
         for (const key of keys) {
           if (key in oldValues && oldValues[key] !== undefined) {
             yield* notifyChange(key, undefined, oldValues[key])
-          } else {
-            yield* notifyChange(key, undefined, undefined)
           }
         }
 
@@ -496,7 +567,9 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @param key - 要监听的配置键
      * @returns 指定键的变更事件 Stream
      */
-    const onChangeStream = (key: string): Stream.Stream<ConfigChangeEvent<T>> =>
+    const onChangeStream = (
+      key: string,
+    ): Stream.Stream<ConfigChangeEvent<T>, never, ScopeInterface> =>
       Stream.unwrapScoped(
         Effect.gen(function* () {
           const dequeue = yield* PubSub.subscribe(keyEventPubSub)
@@ -513,7 +586,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
      *
      * @returns 所有配置变更事件的 Stream
      */
-    const onAnyChangeStream = (): Stream.Stream<ConfigChangeEvent<T>> =>
+    const onAnyChangeStream = (): Stream.Stream<ConfigChangeEvent<T>, never, ScopeInterface> =>
       Stream.unwrapScoped(
         Effect.gen(function* () {
           const dequeue = yield* PubSub.subscribe(globalEventPubSub)

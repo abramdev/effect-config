@@ -18,6 +18,15 @@ export class ConfigValidationError extends Data.TaggedError('ConfigValidationErr
 }> {}
 
 /**
+ * 配置解析错误
+ * 当 JSON 解析或序列化失败时抛出
+ */
+export class ConfigParseError extends Data.TaggedError('ConfigParseError')<{
+  readonly message: string
+  readonly content?: string
+}> {}
+
+/**
  * 配置变更事件
  * 包含配置值变更的信息
  */
@@ -39,6 +48,7 @@ export type ConfigError =
   | PlatformError
   | ParseError
   | ConfigValidationError
+  | ConfigParseError
   | EncryptionError
   | MigrationError
 
@@ -67,7 +77,7 @@ export type CacheStrategy = 'memory' | 'none'
 /**
  * 迁移函数类型
  */
-export type MigrationFunction<T = unknown> = (oldData: T) => Effect.Effect<T, ConfigError>
+export type MigrationFunction<T = unknown> = (oldData: T) => Effect.Effect<T, MigrationError>
 
 export interface ConfigOptions<T extends Record<string, unknown>> {
   /** 默认配置值（可选） */
@@ -86,8 +96,6 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly encryptionKey?: string | Uint8Array
   /** 文件扩展名（默认："json"） */
   readonly fileExtension?: string
-  /** 是否在配置无效时清除文件并使用默认值（默认：false） */
-  readonly clearInvalidConfig?: boolean
   /** 点表示法访问控制（扁平结构下此选项无影响，点始终作为普通字符处理） */
   readonly accessPropertiesByDotNotation?: boolean
   /** 是否监听文件变更（默认：false） */
@@ -116,13 +124,7 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
  * 扁平配置值类型
  * 仅允许基本类型、null、数组
  */
-export type FlatConfigValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly FlatConfigValue[]
-  | Record<string, unknown>
+export type FlatConfigValue = string | number | boolean | null | readonly FlatConfigValue[]
 
 export type ConfigValue<T> = T extends Record<string, unknown> ? T : unknown
 
@@ -130,11 +132,53 @@ export interface OnDidChangeCallback<T> {
   (newValue: T | undefined, oldValue: T | undefined): void
 }
 
-export interface OnDidAnyChangeCallback<T> {
-  (newValue: Readonly<T>, oldValue: Readonly<T>): void
+export interface OnDidAnyChangeCallback<T extends Record<string, unknown>> {
+  (event: ConfigChangeEvent<T>): void
 }
 
-export type Unsubscribe = () => void
+export type Unsubscribe = Effect.Effect<void, never, never>
+
+/**
+ * 存储后端接口
+ *
+ * 定义配置持久化后端需要实现的方法
+ *
+ * @template T - 配置类型
+ * @template R - 依赖类型（FileSystem、Path、Scope 等）
+ */
+export interface Storage<T extends Record<string, unknown>, R = never> {
+  /**
+   * 从存储后端加载配置
+   *
+   * @param defaults - 默认配置值
+   * @param schema - 可选的配置验证 Schema
+   * @param options - 配置选项
+   * @returns 加载的配置
+   */
+  readonly load: (
+    defaults: T,
+    schema?: Schema.Schema<T>,
+    options?: ConfigOptions<T>,
+  ) => Effect.Effect<T, ConfigError, R>
+
+  /**
+   * 保存配置到存储后端
+   *
+   * @param config - 要保存的配置对象
+   * @param options - 配置选项
+   * @returns 保存操作
+   */
+  readonly save: (config: T, options?: ConfigOptions<T>) => Effect.Effect<void, ConfigError, R>
+
+  /**
+   * 监听文件变更
+   *
+   * **注意**：此功能需要使用 ParcelWatcher。使用时需要提供 ParcelWatcher.layer
+   *
+   * @returns 文件系统变更事件的 Stream
+   */
+  readonly watch: () => Stream.Stream<unknown, ConfigError, R>
+}
 
 export interface Config<T extends Record<string, unknown>, R = never> {
   /**
@@ -191,20 +235,20 @@ export interface Config<T extends Record<string, unknown>, R = never> {
    * 监听特定键的变更
    * @param key - 要监听的配置键
    * @param callback - 键变更时调用的函数
-   * @returns 取消订阅函数
+   * @returns 取消订阅的 Effect
    */
   readonly onChange: (
     key: string,
     callback: OnDidChangeCallback<FlatConfigValue>,
-  ) => Effect.Effect<Unsubscribe, never, R>
+  ) => Effect.Effect<Effect.Effect<void>, never, R>
   /**
    * 监听配置的任何变更
    * @param callback - 配置变更时调用的函数
-   * @returns 取消订阅函数
+   * @returns 取消订阅的 Effect
    */
   readonly onAnyChange: (
     callback: OnDidAnyChangeCallback<T>,
-  ) => Effect.Effect<Unsubscribe, never, R>
+  ) => Effect.Effect<Effect.Effect<void>, never, R>
   /**
    * 批量设置多个配置项
    * @param items - 要设置的键值对记录
