@@ -164,11 +164,18 @@ export interface Storage<T extends Record<string, unknown>, R = never> {
   /**
    * 保存配置到存储后端
    *
+   * 注意：不同实现可能返回不同的错误类型
+   * - MemoryStorage: Effect.Effect<void, never, never>
+   * - FileSystemStorage: Effect.Effect<void, ConfigError, R>
+   *
    * @param config - 要保存的配置对象
    * @param options - 配置选项
    * @returns 保存操作
    */
-  readonly save: (config: T, options?: ConfigOptions<T>) => Effect.Effect<void, ConfigError, R>
+  readonly save: (
+    config: T,
+    options?: ConfigOptions<T>,
+  ) => Effect.Effect<void, ConfigError | never, R>
 
   /**
    * 监听文件变更

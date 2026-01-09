@@ -65,7 +65,7 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
    * @param options - 配置选项
    * @returns 保存操作完成后的 Effect
    */
-  readonly save = (config: T, _options?: ConfigOptions<T>): Effect.Effect<void, ConfigError> =>
+  readonly save = (config: T, _options?: ConfigOptions<T>): Effect.Effect<void, never> =>
     Effect.sync(() => {
       this.internalConfig = { ...config }
     })
