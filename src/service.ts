@@ -273,8 +273,9 @@ export const makeConfig = <T extends Record<string, unknown>>(
         const oldValue = yield* Ref.get(storeRef).pipe(Effect.map((store) => store[key as keyof T]))
 
         yield* Ref.update(storeRef, (store) => {
-          const { [key]: _, ...rest } = store as any
-          return rest as T
+          const entries = Object.entries(store as Record<string, unknown>)
+          const filtered = entries.filter(([k]) => k !== key)
+          return Object.fromEntries(filtered) as T
         })
 
         yield* notifyChange(key, undefined, oldValue as FlatConfigValue | undefined)
@@ -539,12 +540,11 @@ export const makeConfig = <T extends Record<string, unknown>>(
         )
 
         // 一次性删除所有项
-        yield* Ref.update(storeRef, (store) => {
-          const newStore: Record<string, unknown> = { ...store }
-          for (const key of keys) {
-            delete newStore[key]
-          }
-          return newStore as T
+        yield* Ref.modify(storeRef, (store) => {
+          const entries = Object.entries(store as Record<string, unknown>)
+          const filtered = entries.filter(([k]) => !keys.includes(k))
+          const newStore = Object.fromEntries(filtered)
+          return [void, newStore as T]
         })
 
         // 通知所有变更
