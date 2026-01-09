@@ -85,27 +85,55 @@ const validateFlatStructure = (
  * @param key - 密钥（字符串或字节数组）
  * @returns 返回 32 字节的密钥 Buffer
  */
-const deriveKey = (key: string | Uint8Array): Effect.Effect<Buffer, EncryptionError> =>
+const deriveKey = (
+  key: string | Uint8Array,
+): Effect.Effect<Buffer, EncryptionError> =>
   Effect.gen(function* () {
-    if (typeof key === 'string') {
-      const salt = crypto.randomBytes(16)
-      return yield* Effect.try({
-        try: () => crypto.pbkdf2Sync(key, salt, 100000, 32, 'sha256'),
-        catch: (error) =>
-          new EncryptionError({
-            message: `密钥派生失败: ${error}`,
-            operation: 'deriveKey',
-          }),
-      })
-    }
-    if (key.length === 32) {
-      return Buffer.from(key)
-    }
-    return yield* Effect.fail(
-      new EncryptionError({
-        message: '密钥长度必须是 32 字节',
-        operation: 'deriveKey',
-      }),
+    const isStringKey = typeof key === 'string'
+    const isUint8Key = !isStringKey && key.length === 32
+
+    return yield* Effect.match(
+      isStringKey,
+      () =>
+        Effect.gen(function* () {
+          const salt = crypto.randomBytes(16)
+          return yield* Effect.try({
+            try: () =>
+              crypto.pbkdf2Sync(key, salt, 100000, 32, 'sha256'),
+            catch: (error) =>
+              new EncryptionError({
+                message: `密钥派生失败: ${error}`,
+                operation: 'deriveKey',
+              }),
+          })
+        }),
+      () =>
+        Effect.match(
+          isUint8Key,
+          () => Effect.succeed(Buffer.from(key)),
+          () =>
+            Effect.fail(
+              new EncryptionError({
+                message: '密钥长度必须是 32 字节',
+                operation: 'deriveKey',
+              }),
+            ),
+        ),
+    )
+  })
+        }),
+      () =>
+        Effect.match(
+          isUint8Key,
+          () => Effect.succeed(Buffer.from(key)),
+          () =>
+            Effect.fail(
+              new EncryptionError({
+                message: '密钥长度必须是 32 字节',
+                operation: 'deriveKey',
+              }),
+            ),
+        ),
     )
   })
 
