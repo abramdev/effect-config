@@ -108,7 +108,7 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly serialize?: (data: T) => Effect.Effect<string, never>
   /** 自定义反序列化函数（Effect 类型，支持异步和错误处理） */
   readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
-  /** 缓存策略（默认："memory"） */
+  /** 缓存策略（默认："memory"，使用内存缓存减少文件 I/O） */
   readonly cache?: CacheStrategy
 }
 
