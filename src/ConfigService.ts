@@ -1,5 +1,16 @@
-import type { ConfigOptions, Config, FlatConfigValue } from './types'
+import type {
+  ConfigOptions,
+  Config,
+  FlatConfigValue,
+  ConfigError,
+  ConfigChangeEvent,
+  OnDidChangeCallback,
+  OnDidAnyChangeCallback,
+  Unsubscribe,
+} from './types'
+import { ConfigValidationError } from './types'
 import type { PlatformError } from '@effect/platform/Error'
+import type { Scope as ScopeInterface } from 'effect/Scope'
 
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
@@ -8,6 +19,9 @@ import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Stream from 'effect/Stream'
 import * as ParseResult from 'effect/ParseResult'
+import * as Queue from 'effect/Queue'
+import * as Fiber from 'effect/Fiber'
+import * as PubSub from 'effect/PubSub'
 import { FileSystem as FileSystemTag } from '@effect/platform/FileSystem'
 import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSystem'
 import type { WatchEvent } from '@effect/platform/FileSystem'
@@ -18,11 +32,11 @@ import * as NodePath from '@effect/platform-node/NodePath'
 import { getConfigPath, loadConfigFromFile, saveConfigToFile } from './configFile'
 
 /**
- * Validate if the value is a flat structure
- * Only allows basic types, null, and arrays
+ * 验证值是否为扁平结构
+ * 仅允许基本类型、null 和数组
  *
- * @param value - The value to validate
- * @returns Returns true if it is a flat structure, otherwise returns false
+ * @param value - 待验证的值
+ * @returns 如果是扁平结构返回 true，否则返回 false
  */
 const isFlatValue = (value: unknown): boolean => {
   if (value === null) {
@@ -38,75 +52,172 @@ const isFlatValue = (value: unknown): boolean => {
 }
 
 /**
- * Create a config service instance
+ * 创建配置服务实例
  *
- * This function creates a config service that supports file persistence.
- * Configurations are automatically loaded from files and saved after modifications.
+ * 此函数创建一个支持文件持久化的配置服务。
+ * 配置会自动从文件加载，修改后自动保存。
  *
- * @template T - Config type, must be an object type
- * @param options - Configuration options
- * @param options.defaults - Default config values (optional)
- * @param options.cwd - Config file directory (default: "~/.config/app")
- * @param options.configName - Config file name (default: "config")
- * @param options.fileExtension - File extension (default: "json")
- * @param options.schema - Schema for validating config (optional)
- * @param options.watch - Whether to watch file changes (default: false)
- * @returns Returns an Effect of the config service instance
+ * @template T - 配置类型，必须是对象类型
+ * @param options - 配置选项
+ * @param options.defaults - 默认配置值（可选）
+ * @param options.cwd - 配置文件目录（默认："~/.config/app"）
+ * @param options.configName - 配置文件名（默认："config"）
+ * @param options.fileExtension - 文件扩展名（默认："json"）
+ * @param options.schema - 配置验证 Schema（可选）
+ * @param options.watch - 是否监听文件变更（默认：false）
+ * @returns 返回配置服务实例的 Effect
  */
 export const makeConfig = <T extends Record<string, unknown>>(
   options: ConfigOptions<T> = {},
 ): Effect.Effect<
-  Config<T, FileSystemInterface | PathInterface>,
-  PlatformError | ParseResult.ParseError,
-  FileSystemInterface | PathInterface
+  Config<T, FileSystemInterface | PathInterface | ScopeInterface>,
+  ConfigError,
+  FileSystemInterface | PathInterface | ScopeInterface
 > => {
   return Effect.gen(function* () {
-    /** Merged config options including defaults */
+    /** 合并后的配置选项，包含默认值 */
     const mergedOptions = {
       configName: 'config',
       fileExtension: 'json',
       ...options,
     }
 
-    /** Full path to the config file */
+    /** 配置文件的完整路径 */
     const configPath = yield* getConfigPath(mergedOptions)
 
-    /** Default values of the config */
+    /** 配置的默认值 */
     const defaults = mergedOptions.defaults ?? ({} as T)
 
-    /** Schema for validating the config */
+    /** 配置验证的 Schema */
     const schema = mergedOptions.schema
 
-    /** Whether to watch file changes */
+    /** 是否监听文件变更 */
     const shouldWatch = mergedOptions.watch ?? false
 
-    /** Initial config value */
+    /** 自动保存的防抖时间 */
+    const debounceMs = mergedOptions.debounceMs ?? 0
+
+    /** 是否启用自动保存 */
+    const autoSave = mergedOptions.autoSave ?? true
+
+    /** 初始配置值 */
     const initialConfig = yield* loadConfigFromFile(configPath, defaults, schema)
 
-    /** Reference storing the config */
+    /** 存储配置的引用 */
     const storeRef = yield* Ref.make<T>(initialConfig)
 
-    /** File system instance */
+    /** 防抖保存操作的队列 */
+    const saveQueue = yield* Queue.unbounded<void>()
+
+    /** 防抖定时器 Fiber 的引用 */
+    const timerRef = yield* Ref.make<Option.Option<Fiber.RuntimeFiber<void, any>>>(Option.none())
+
+    /** 变更监听器的引用 */
+    const listenersRef = yield* Ref.make<Map<string, Set<OnDidChangeCallback<FlatConfigValue>>>>(
+      new Map(),
+    )
+
+    /** 全局变更监听器的引用 */
+    const globalListenersRef = yield* Ref.make<Set<OnDidAnyChangeCallback<T>>>(new Set())
+
+    /** 特定键变更事件的 PubSub */
+    const keyEventPubSub = yield* PubSub.unbounded<ConfigChangeEvent<T>>()
+
+    /** 全局变更事件的 PubSub */
+    const globalEventPubSub = yield* PubSub.unbounded<ConfigChangeEvent<T>>()
+
+    /** 文件系统实例 */
     const fs = yield* FileSystemTag
 
     /**
-     * Save config to file
+     * 保存配置到文件
      *
-     * Saves the current configuration to a file
+     * 将当前配置保存到文件
      *
-     * @returns Effect of the save operation
-     * @throws PlatformError Thrown when file operation fails
+     * @returns 保存操作的 Effect
+     * @throws PlatformError 文件操作失败时抛出
      */
-    const save = (): Effect.Effect<void, PlatformError, FileSystemInterface | PathInterface> =>
+    const save = (): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
       Ref.get(storeRef).pipe(Effect.flatMap((store) => saveConfigToFile(configPath, store)))
 
     /**
-     * Get config item
+     * 防抖保存配置到文件
      *
-     * Gets the config value for the specified key, supports dot notation
+     * 防抖保存操作以避免频繁的文件写入
      *
-     * @param key - Config key to get, supports dot notation
-     * @returns Returns Option of config value, None if not exists
+     * @returns 防抖保存操作的 Effect
+     */
+    const debouncedSave = (): Effect.Effect<
+      void,
+      ConfigError,
+      FileSystemInterface | PathInterface
+    > =>
+      Effect.gen(function* () {
+        // 取消任何现有定时器
+        const currentTimer = yield* Ref.get(timerRef)
+        if (Option.isSome(currentTimer)) {
+          yield* Fiber.interrupt(currentTimer.value)
+        }
+
+        if (debounceMs <= 0) {
+          // 无防抖，立即保存
+          yield* save()
+        } else {
+          // 创建新的防抖定时器
+          const timer = yield* Effect.fork(Effect.sleep(debounceMs).pipe(Effect.zipRight(save())))
+          yield* Ref.set(timerRef, Option.some(timer))
+        }
+      })
+
+    /**
+     * 通知监听器发生变更
+     */
+    const notifyChange = (
+      key: string,
+      newValue: FlatConfigValue | undefined,
+      oldValue: FlatConfigValue | undefined,
+    ): Effect.Effect<void, never, never> =>
+      Effect.gen(function* () {
+        const currentConfig = yield* Ref.get(storeRef)
+
+        // 通知特定键监听器（旧的回调系统）
+        const listeners = yield* Ref.get(listenersRef)
+        const keyListeners = listeners.get(key)
+        if (keyListeners) {
+          for (const callback of keyListeners) {
+            yield* Effect.sync(() => callback(newValue, oldValue))
+          }
+        }
+
+        // 通知全局监听器（旧的回调系统）
+        const globalListeners = yield* Ref.get(globalListenersRef)
+        for (const callback of globalListeners) {
+          yield* Effect.sync(() => {
+            const currentConfigPartial = { [key]: newValue } as Partial<T>
+            const oldConfigPartial =
+              oldValue !== undefined ? ({ [key]: oldValue } as Partial<T>) : {}
+            callback(currentConfigPartial as T, oldConfigPartial as T)
+          })
+        }
+
+        // 发布到 PubSub（新的事件系统）
+        const event: ConfigChangeEvent<T> = {
+          key,
+          newValue,
+          oldValue,
+          config: currentConfig,
+        }
+        yield* PubSub.publish(keyEventPubSub, event)
+        yield* PubSub.publish(globalEventPubSub, event)
+      })
+
+    /**
+     * 获取配置项
+     *
+     * 使用扁平结构获取指定键的配置值
+     *
+     * @param key - 使用扁平命名约定的配置键
+     * @returns 返回配置值的 Option，不存在时为 None
      */
     const get = (key: string): Effect.Effect<Option.Option<FlatConfigValue>, never, never> =>
       Ref.get(storeRef).pipe(
@@ -120,91 +231,100 @@ export const makeConfig = <T extends Record<string, unknown>>(
       )
 
     /**
-     * Set config item
+     * 设置配置项
      *
-     * Sets the config value for the specified key, supports dot notation, and automatically saves to file
+     * 使用扁平结构设置指定键的配置值，并自动保存到文件
      *
-     * @param key - Config key to set, supports dot notation
-     * @param value - Config value to set, must be basic type, null or array
-     * @returns Effect of set operation
-     * @throws PlatformError Thrown when file operation fails
+     * @param key - 使用扁平命名约定的配置键
+     * @param value - 要设置的配置值，必须是基本类型、null 或数组
+     * @returns 设置操作的 Effect
+     * @throws PlatformError 文件操作失败时抛出
      */
     const set = (
       key: string,
       value: FlatConfigValue,
-    ): Effect.Effect<void, PlatformError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
       Effect.gen(function* () {
         if (!isFlatValue(value)) {
-          yield* Effect.dieMessage(
-            `Config item "${key}" value must be flat structure (basic types, null or arrays), nested objects are not supported`,
+          yield* Effect.fail(
+            new ConfigValidationError({
+              message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+              key,
+              value,
+            }),
           )
         }
+        const oldValue = yield* Ref.get(storeRef).pipe(Effect.map((store) => store[key as keyof T]))
         yield* Ref.update(storeRef, (store) => ({
           ...store,
           [key]: value as T[keyof T],
         }))
-        yield* save()
+        yield* notifyChange(key, value, oldValue as FlatConfigValue | undefined)
+        if (autoSave) {
+          yield* debouncedSave()
+        }
       })
 
     /**
-     * Delete config item
+     * 删除配置项
      *
-     * Deletes the config for specified key, supports dot notation, and automatically saves to file
+     * 使用扁平结构删除指定键的配置，并自动保存到文件
      *
-     * @param key - Config key to delete, supports dot notation
-     * @returns Effect of delete operation
-     * @throws PlatformError Thrown when file operation fails
+     * @param key - 使用扁平命名约定的配置键
+     * @returns 删除操作的 Effect
+     * @throws PlatformError 文件操作失败时抛出
      */
     const remove = (
       key: string,
-    ): Effect.Effect<void, PlatformError, FileSystemInterface | PathInterface> =>
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
       Effect.gen(function* () {
         yield* Ref.update(storeRef, (store) => {
           const { [key]: _, ...rest } = store as any
           return rest as T
         })
-        yield* save()
+        if (autoSave) {
+          yield* debouncedSave()
+        }
       })
 
     /**
-     * Clear config
+     * 清空配置
      *
-     * Resets config to default values and automatically saves to file
+     * 将配置重置为默认值，并自动保存到文件
      *
-     * @returns Effect of clear operation
-     * @throws PlatformError Thrown when file operation fails
+     * @returns 清空操作的 Effect
+     * @throws PlatformError 文件操作失败时抛出
      */
-    const clear = (): Effect.Effect<void, PlatformError, FileSystemInterface | PathInterface> =>
+    const clear = (): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
       Effect.gen(function* () {
         yield* Ref.set(storeRef, defaults)
-        yield* save()
+        if (autoSave) {
+          yield* debouncedSave()
+        }
       })
 
     /**
-     * Check if config item exists
+     * 检查配置项是否存在
      *
-     * Checks if specified key exists in config, supports dot notation
+     * 使用扁平结构检查指定键是否存在于配置中
      *
-     * @param key - Config key to check, supports dot notation
-     * @returns Returns boolean indicating if key exists
+     * @param key - 使用扁平命名约定的配置键
+     * @returns 返回布尔值，表示键是否存在
      */
     const has = (key: string): Effect.Effect<boolean, never, never> =>
       Ref.get(storeRef).pipe(Effect.map((store) => key in store))
 
     /**
-     * Reload config
+     * 重新加载配置
      *
-     * Reloads config from file and updates in-memory config values
+     * 从文件重新加载配置并更新内存中的配置值
      *
-     * @returns Effect of reload operation
-     * @throws PlatformError Thrown when file operation fails
-     * @throws ParseResult.ParseError Thrown when config parsing fails
+     * @returns 重新加载操作的 Effect
+     * @throws PlatformError 文件操作失败时抛出
+     * @throws ParseResult.ParseError 配置解析失败时抛出
+     * @throws ConfigValidationError 配置验证失败时抛出
      */
-    const reload = (): Effect.Effect<
-      void,
-      PlatformError | ParseResult.ParseError,
-      FileSystemInterface
-    > =>
+    const reload = (): Effect.Effect<void, ConfigError, FileSystemInterface> =>
       Effect.gen(function* () {
         const loadedConfig = yield* loadConfigFromFile(configPath, defaults, schema)
         yield* Ref.set(storeRef, loadedConfig)
@@ -225,6 +345,182 @@ export const makeConfig = <T extends Record<string, unknown>>(
       )
     }
 
+    /**
+     * 监听特定键的变更
+     */
+    const onChange = (
+      key: string,
+      callback: OnDidChangeCallback<FlatConfigValue>,
+    ): Effect.Effect<Unsubscribe, never, never> =>
+      Effect.gen(function* () {
+        yield* Ref.update(listenersRef, (listeners) => {
+          const keyListeners = listeners.get(key) ?? new Set()
+          keyListeners.add(callback)
+          listeners.set(key, keyListeners)
+          return listeners
+        })
+
+        const unsubscribe: Unsubscribe = () => {
+          Ref.update(listenersRef, (listeners) => {
+            const keyListeners = listeners.get(key)
+            if (keyListeners) {
+              keyListeners.delete(callback)
+              if (keyListeners.size === 0) {
+                listeners.delete(key)
+              }
+            }
+            return listeners
+          }).pipe(Effect.runSync)
+        }
+
+        return unsubscribe
+      })
+
+    /**
+     * 监听配置的任何变更
+     */
+    const onAnyChange = (
+      callback: OnDidAnyChangeCallback<T>,
+    ): Effect.Effect<Unsubscribe, never, never> =>
+      Effect.gen(function* () {
+        yield* Ref.update(globalListenersRef, (listeners) => {
+          listeners.add(callback)
+          return listeners
+        })
+
+        const unsubscribe: Unsubscribe = () => {
+          Ref.update(globalListenersRef, (listeners) => {
+            listeners.delete(callback)
+            return listeners
+          }).pipe(Effect.runSync)
+        }
+
+        return unsubscribe
+      })
+
+    /**
+     * 批量设置多个配置项
+     */
+    const setMultiple = (
+      items: Record<string, FlatConfigValue>,
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+      Effect.gen(function* () {
+        // 先验证所有项
+        for (const [key, value] of Object.entries(items)) {
+          if (!isFlatValue(value)) {
+            yield* Effect.fail(
+              new ConfigValidationError({
+                message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+                key,
+                value,
+              }),
+            )
+          }
+        }
+
+        // 获取旧值用于通知
+        const oldValues = yield* Ref.get(storeRef).pipe(
+          Effect.map((store) => {
+            const result: Record<string, FlatConfigValue | undefined> = {}
+            for (const key of Object.keys(items)) {
+              result[key] = store[key as keyof T] as FlatConfigValue | undefined
+            }
+            return result
+          }),
+        )
+
+        // 一次性更新所有项
+        yield* Ref.update(storeRef, (store) => ({
+          ...store,
+          ...Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v as T[keyof T]])),
+        }))
+
+        // 通知所有变更
+        for (const [key, value] of Object.entries(items)) {
+          yield* notifyChange(key, value, oldValues[key])
+        }
+
+        if (autoSave) {
+          yield* debouncedSave()
+        }
+      })
+
+    /**
+     * 批量删除多个配置项
+     */
+    const deleteMultiple = (
+      keys: string[],
+    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
+      Effect.gen(function* () {
+        // 获取旧值用于通知
+        const oldValues = yield* Ref.get(storeRef).pipe(
+          Effect.map((store) => {
+            const result: Record<string, FlatConfigValue | undefined> = {}
+            for (const key of keys) {
+              result[key] = store[key as keyof T] as FlatConfigValue | undefined
+            }
+            return result
+          }),
+        )
+
+        // 一次性删除所有项
+        yield* Ref.update(storeRef, (store) => {
+          const newStore = { ...(store as any) }
+          for (const key of keys) {
+            delete newStore[key]
+          }
+          return newStore as T
+        })
+
+        // 通知所有变更
+        for (const key of keys) {
+          if (key in oldValues && oldValues[key] !== undefined) {
+            yield* notifyChange(key, undefined, oldValues[key])
+          } else {
+            yield* notifyChange(key, undefined, undefined)
+          }
+        }
+
+        if (autoSave) {
+          yield* debouncedSave()
+        }
+      })
+
+    /**
+     * 使用 Stream 订阅特定键的变更事件
+     *
+     * 创建一个过滤到指定键的变更事件流
+     *
+     * @param key - 要监听的配置键
+     * @returns 指定键的变更事件 Stream
+     */
+    const onChangeStream = (key: string): Stream.Stream<ConfigChangeEvent<T>> =>
+      Stream.unwrapScoped(
+        Effect.gen(function* () {
+          const dequeue = yield* PubSub.subscribe(keyEventPubSub)
+          return Stream.fromQueue(dequeue, {
+            shutdown: false,
+          }).pipe(Stream.filter((event) => event.key === key))
+        }),
+      )
+
+    /**
+     * 使用 Stream 订阅所有配置变更事件
+     *
+     * 创建包含所有配置变更事件的流
+     *
+     * @returns 所有配置变更事件的 Stream
+     */
+    const onAnyChangeStream = (): Stream.Stream<ConfigChangeEvent<T>> =>
+      Stream.unwrapScoped(
+        Effect.gen(function* () {
+          const dequeue = yield* PubSub.subscribe(globalEventPubSub)
+          return Stream.fromQueue(dequeue, {
+            shutdown: false,
+          })
+        }),
+      )
+
     return {
       get,
       set,
@@ -233,50 +529,60 @@ export const makeConfig = <T extends Record<string, unknown>>(
       has,
       save,
       reload,
+      onChange,
+      onAnyChange,
+      setMultiple,
+      deleteMultiple,
+      onChangeStream,
+      onAnyChangeStream,
     }
   })
 }
 
 /**
- * Context Tag for config service
+ * 配置服务的 Context Tag
  *
- * Used to get config service instance in Effect context.
+ * 用于在 Effect 上下文中获取配置服务实例。
+ * @deprecated 使用 createConfigTag 以获得更好的类型安全
  */
 export const ConfigTag =
-  Context.GenericTag<Config<any, FileSystemInterface | PathInterface>>('Config')
+  Context.GenericTag<Config<any, FileSystemInterface | PathInterface | ScopeInterface>>('Config')
 
 /**
- * Create Layer for config service
+ * 为特定配置类型创建类型安全的 Config Tag
  *
- * This Layer provides config service but does not include FileSystem and Path dependencies.
- * These dependencies need to be provided manually when using.
+ * @template T - 配置类型
+ * @returns 特定配置类型的 Context Tag
+ */
+export const createConfigTag = <T extends Record<string, unknown>>() =>
+  Context.GenericTag<Config<T, FileSystemInterface | PathInterface | ScopeInterface>>('Config')
+
+/**
+ * 创建配置服务的 Layer
  *
- * @template T - Config type
- * @param options - Configuration options
- * @returns Returns Layer for config service
+ * 此 Layer 提供配置服务但不包含 FileSystem 和 Path 依赖。
+ * 使用时需要手动提供这些依赖。
+ *
+ * @template T - 配置类型
+ * @param options - 配置选项
+ * @returns 返回配置服务的 Layer
  */
 export const ConfigLive = <T extends Record<string, unknown>>(
   options: ConfigOptions<T>,
-): Layer.Layer<
-  Config<T>,
-  PlatformError | ParseResult.ParseError,
-  FileSystemInterface | PathInterface
-> => Layer.effect(ConfigTag as any, makeConfig(options))
+): Layer.Layer<Config<T>, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
+  Layer.effect(createConfigTag<T>() as any, makeConfig(options))
 
 /**
- * Create complete Layer for config service (including dependencies)
+ * 创建完整的配置服务 Layer（包含依赖）
  *
- * This Layer provides both config service and its dependencies (FileSystem and Path).
- * Can be used directly without additional dependencies.
+ * 此 Layer 同时提供配置服务及其依赖（FileSystem 和 Path）。
+ * 可以直接使用，无需额外依赖。
  *
- * @template T - Config type
- * @param options - Configuration options
- * @returns Returns Layer for config service with all dependencies
+ * @template T - 配置类型
+ * @param options - 配置选项
+ * @returns 返回包含所有依赖的配置服务 Layer
  */
 export const ConfigLayer = <T extends Record<string, unknown>>(
   options: ConfigOptions<T>,
-): Layer.Layer<Config<T>, PlatformError | ParseResult.ParseError> =>
-  Layer.provide(
-    ConfigLive(options),
-    Layer.mergeAll(NodeFileSystem.layer, NodePath.layer) as any,
-  ) as any
+): Layer.Layer<Config<T>, ConfigError, ScopeInterface> =>
+  Layer.provide(ConfigLive(options), Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))

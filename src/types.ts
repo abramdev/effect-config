@@ -1,35 +1,76 @@
 import type * as Schema from 'effect/Schema'
 import type * as Effect from 'effect/Effect'
 import type * as Option from 'effect/Option'
+import type * as Stream from 'effect/Stream'
+import type * as Scope from 'effect/Scope'
+import { Data } from 'effect'
 import type { PlatformError } from '@effect/platform/Error'
 import type { ParseError } from 'effect/ParseResult'
 
-export interface ConfigOptions<T extends Record<string, unknown>> {
-  /** Default config values (optional) */
-  readonly defaults?: Readonly<T>
-  /** Schema for validating config (optional) */
-  readonly schema?: Schema.Schema<T>
-  /** Config file name (default: "config") */
-  readonly configName?: string
-  /** Project name */
-  readonly projectName?: string
-  /** Project version */
-  readonly projectVersion?: string
-  /** Config file directory (default: "~/.config/app") */
-  readonly cwd?: string
-  /** Encryption key (not implemented yet) */
-  readonly encryptionKey?: string | Uint8Array
-  /** File extension (default: "json") */
-  readonly fileExtension?: string
-  /** Whether to clear invalid config files (not implemented yet) */
-  readonly clearInvalidConfig?: boolean
-  /** Whether to watch file changes (default: false) */
-  readonly watch?: boolean
+/**
+ * 配置验证错误
+ * 当配置值不符合扁平结构要求时抛出
+ */
+export class ConfigValidationError extends Data.TaggedError('ConfigValidationError')<{
+  readonly message: string
+  readonly key?: string
+  readonly value?: unknown
+}> {}
+
+/**
+ * 配置变更事件
+ * 包含配置值变更的信息
+ */
+export interface ConfigChangeEvent<T extends Record<string, unknown>> {
+  /** 发生变更的键 */
+  readonly key: string
+  /** 新值（删除操作时为 undefined） */
+  readonly newValue: FlatConfigValue | undefined
+  /** 旧值（新增键时为 undefined） */
+  readonly oldValue: FlatConfigValue | undefined
+  /** 变更后的完整配置状态 */
+  readonly config: Readonly<T>
 }
 
 /**
- * Flat config value type
- * Only allows basic types, null, arrays
+ * 所有可能的配置错误的联合类型
+ */
+export type ConfigError = PlatformError | ParseError | ConfigValidationError
+
+export interface ConfigOptions<T extends Record<string, unknown>> {
+  /** 默认配置值（可选） */
+  readonly defaults?: Readonly<T>
+  /** 配置验证 Schema（可选） */
+  readonly schema?: Schema.Schema<T>
+  /** 配置文件名（默认："config"） */
+  readonly configName?: string
+  /** 项目名称 */
+  readonly projectName?: string
+  /** 项目版本 */
+  readonly projectVersion?: string
+  /** 配置文件目录（默认："~/.config/app"） */
+  readonly cwd?: string
+  /** 加密密钥（尚未实现） */
+  readonly encryptionKey?: string | Uint8Array
+  /** 文件扩展名（默认："json"） */
+  readonly fileExtension?: string
+  /** 是否清除无效配置文件（尚未实现） */
+  readonly clearInvalidConfig?: boolean
+  /** 是否监听文件变更（默认：false） */
+  readonly watch?: boolean
+  /** 自动保存的防抖时间（毫秒，默认：0，无防抖） */
+  readonly debounceMs?: number
+  /** 是否启用自动保存（默认：true） */
+  readonly autoSave?: boolean
+  /** PubSub 事件队列容量（默认：1000，使用无界队列时忽略） */
+  readonly eventQueueCapacity?: number
+  /** 是否使用滑动策略处理事件（默认：false，使用无界队列） */
+  readonly useSlidingEvents?: boolean
+}
+
+/**
+ * 扁平配置值类型
+ * 仅允许基本类型、null、数组
  */
 export type FlatConfigValue =
   | string
@@ -42,7 +83,7 @@ export type FlatConfigValue =
 export type ConfigValue<T> = T extends Record<string, unknown> ? T : unknown
 
 export interface OnDidChangeCallback<T> {
-  (newValue: T, oldValue: T): void
+  (newValue: T | undefined, oldValue: T | undefined): void
 }
 
 export interface OnDidAnyChangeCallback<T> {
@@ -53,49 +94,89 @@ export type Unsubscribe = () => void
 
 export interface Config<T extends Record<string, unknown>, R = never> {
   /**
-   * Get config value
-   * Supports dot notation for accessing array elements and nested properties
-   * @param key - Config key, supports dot notation (e.g., "database.host" or "tags.0")
-   * @returns Returns Option of config value
+   * 获取配置值
+   * 使用扁平键结构（例如："database.host"、"app.theme.color"）
+   * @param key - 使用扁平命名约定的配置键
+   * @returns 返回配置值的 Option
    */
   readonly get: (key: string) => Effect.Effect<Option.Option<FlatConfigValue>, never, R>
   /**
-   * Set config value
-   * Supports dot notation for setting array elements and nested properties
-   * @param key - Config key, supports dot notation (e.g., "database.host" or "tags.0")
-   * @param value - Config value, must be basic type, null or array
-   * @returns Effect of set operation
+   * 设置配置值
+   * 使用扁平键结构（例如："database.host"、"app.theme.color"）
+   * @param key - 使用扁平命名约定的配置键
+   * @param value - 配置值，必须是基本类型、null 或数组
+   * @returns 设置操作的 Effect
    */
-  readonly set: (
-    key: string,
-    value: FlatConfigValue,
-  ) => Effect.Effect<void, PlatformError | ParseError, R>
+  readonly set: (key: string, value: FlatConfigValue) => Effect.Effect<void, ConfigError, R>
   /**
-   * Delete config item
-   * @param key - Config key, supports dot notation
-   * @returns Effect of delete operation
+   * 删除配置项
+   * @param key - 使用扁平命名约定的配置键
+   * @returns 删除操作的 Effect
    */
-  readonly delete: (key: string) => Effect.Effect<void, PlatformError | ParseError, R>
+  readonly delete: (key: string) => Effect.Effect<void, ConfigError, R>
   /**
-   * Clear config
-   * Resets config to default values
-   * @returns Effect of clear operation
+   * 清空配置
+   * 将配置重置为默认值
+   * @returns 清空操作的 Effect
    */
-  readonly clear: () => Effect.Effect<void, PlatformError | ParseError, R>
+  readonly clear: () => Effect.Effect<void, ConfigError, R>
   /**
-   * Check if config item exists
-   * @param key - Config key, supports dot notation
-   * @returns Returns boolean indicating if key exists
+   * 检查配置项是否存在
+   * @param key - 使用扁平命名约定的配置键
+   * @returns 返回布尔值，表示键是否存在
    */
   readonly has: (key: string) => Effect.Effect<boolean, never, R>
   /**
-   * Save config to file
-   * @returns Effect of save operation
+   * 手动保存配置到文件
+   * @returns 保存操作的 Effect
    */
-  readonly save: () => Effect.Effect<void, PlatformError | ParseError, R>
+  readonly save: () => Effect.Effect<void, ConfigError, R>
   /**
-   * Reload config from file
-   * @returns Effect of reload operation
+   * 从文件重新加载配置
+   * @returns 重新加载操作的 Effect
    */
-  readonly reload: () => Effect.Effect<void, PlatformError | ParseError, R>
+  readonly reload: () => Effect.Effect<void, ConfigError, R>
+  /**
+   * 监听特定键的变更
+   * @param key - 要监听的配置键
+   * @param callback - 键变更时调用的函数
+   * @returns 取消订阅函数
+   */
+  readonly onChange: (
+    key: string,
+    callback: OnDidChangeCallback<FlatConfigValue>,
+  ) => Effect.Effect<Unsubscribe, never, R>
+  /**
+   * 监听配置的任何变更
+   * @param callback - 配置变更时调用的函数
+   * @returns 取消订阅函数
+   */
+  readonly onAnyChange: (
+    callback: OnDidAnyChangeCallback<T>,
+  ) => Effect.Effect<Unsubscribe, never, R>
+  /**
+   * 批量设置多个配置项
+   * @param items - 要设置的键值对记录
+   * @returns 批量设置操作的 Effect
+   */
+  readonly setMultiple: (
+    items: Record<string, FlatConfigValue>,
+  ) => Effect.Effect<void, ConfigError, R>
+  /**
+   * 批量删除多个配置项
+   * @param keys - 要删除的键数组
+   * @returns 批量删除操作的 Effect
+   */
+  readonly deleteMultiple: (keys: string[]) => Effect.Effect<void, ConfigError, R>
+  /**
+   * 使用 Stream 订阅特定键的变更事件
+   * @param key - 要监听的配置键
+   * @returns 指定键的变更事件 Stream（需要 Scope）
+   */
+  readonly onChangeStream: (key: string) => Stream.Stream<ConfigChangeEvent<T>, never, Scope.Scope>
+  /**
+   * 使用 Stream 订阅所有配置变更事件
+   * @returns 所有配置变更事件的 Stream（需要 Scope）
+   */
+  readonly onAnyChangeStream: () => Stream.Stream<ConfigChangeEvent<T>, never, Scope.Scope>
 }

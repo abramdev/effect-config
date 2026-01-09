@@ -1,4 +1,5 @@
-import type { ConfigOptions } from './types'
+import type { ConfigOptions, ConfigError } from './types'
+import { ConfigValidationError } from './types'
 import type { PlatformError } from '@effect/platform/Error'
 
 import * as Effect from 'effect/Effect'
@@ -11,8 +12,8 @@ import { Path as PathTag } from '@effect/platform/Path'
 import type { Path as PathInterface } from '@effect/platform/Path'
 
 /**
- * Default flat config value Schema
- * Only allows basic types, null, and arrays
+ * 默认扁平配置值 Schema
+ * 仅允许基本类型、null 和数组
  */
 const FlatConfigValueSchema: Schema.Schema<any> = Schema.Union(
   Schema.String,
@@ -23,8 +24,8 @@ const FlatConfigValueSchema: Schema.Schema<any> = Schema.Union(
 )
 
 /**
- * Default flat config Schema
- * Uses dynamic key-value pairs, values must be flat types
+ * 默认扁平配置 Schema
+ * 使用动态键值对，值必须是扁平类型
  */
 export const defaultFlatConfigSchema = Schema.Record({
   key: Schema.String,
@@ -32,11 +33,11 @@ export const defaultFlatConfigSchema = Schema.Record({
 })
 
 /**
- * Validate if value is a flat structure
- * Only allows basic types, null, and arrays
+ * 验证值是否为扁平结构
+ * 仅允许基本类型、null 和数组
  *
- * @param value - The value to validate
- * @returns Returns true if it is a flat structure, otherwise returns false
+ * @param value - 待验证的值
+ * @returns 如果是扁平结构返回 true，否则返回 false
  */
 const isFlatValue = (value: unknown): boolean => {
   if (value === null) {
@@ -52,26 +53,34 @@ const isFlatValue = (value: unknown): boolean => {
 }
 
 /**
- * Validate if config object is a flat structure
+ * 验证配置对象是否为扁平结构
  *
- * @param config - Config object
- * @returns Returns void if config is a flat structure, otherwise throws ParseError
+ * @param config - 配置对象
+ * @returns 如果结构无效则返回失败 Effect，错误类型为 ConfigValidationError
  */
-const validateFlatStructure = (config: Record<string, unknown>): Effect.Effect<void, never> => {
+const validateFlatStructure = (
+  config: Record<string, unknown>,
+): Effect.Effect<void, ConfigValidationError> => {
   const entries = Object.entries(config)
   for (const [key, value] of entries) {
     if (!isFlatValue(value)) {
-      throw new Error(`配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`)
+      return Effect.fail(
+        new ConfigValidationError({
+          message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+          key,
+          value,
+        }),
+      )
     }
   }
   return Effect.void
 }
 
 /**
- * Get the full path to the config file
+ * 获取配置文件的完整路径
  *
- * @param options - Config options, includes config file name, directory, etc.
- * @returns Returns the full path to the config file
+ * @param options - 配置选项，包含配置文件名、目录等
+ * @returns 返回配置文件的完整路径
  */
 export const getConfigPath = (
   options: ConfigOptions<any>,
@@ -86,22 +95,22 @@ export const getConfigPath = (
   })
 
 /**
- * Load config from file
+ * 从文件加载配置
  *
- * If config file does not exist, returns default values.
- * If file exists but parsing fails, also returns default values.
+ * 如果配置文件不存在，返回默认值。
+ * 如果文件存在但解析失败，也返回默认值。
  *
- * @template T - Config type
- * @param configPath - Config file path
- * @param defaults - Default config values
- * @param schema - Optional schema for validating config
- * @returns Returns loaded config, or defaults on failure
+ * @template T - 配置类型
+ * @param configPath - 配置文件路径
+ * @param defaults - 默认配置值
+ * @param schema - 可选的配置验证 Schema
+ * @returns 返回加载的配置，失败时返回默认值
  */
 export const loadConfigFromFile = <T extends Record<string, unknown>>(
   configPath: string,
   defaults: T,
   schema?: Schema.Schema<T>,
-): Effect.Effect<T, PlatformError | ParseResult.ParseError, FileSystemInterface> =>
+): Effect.Effect<T, ConfigError, FileSystemInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
 
@@ -123,20 +132,20 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
   })
 
 /**
- * Save config to file
+ * 保存配置到文件
  *
- * If the directory of the config file does not exist, it will be automatically created (including parent directories).
- * Config is saved in JSON format with 2-space indentation.
+ * 如果配置文件目录不存在，将自动创建（包括父目录）。
+ * 配置以 JSON 格式保存，使用 2 空格缩进。
  *
- * @template T - Config type
- * @param configPath - Config file path
- * @param config - Config object to save
- * @returns Effect after save is complete
+ * @template T - 配置类型
+ * @param configPath - 配置文件路径
+ * @param config - 要保存的配置对象
+ * @returns 保存完成后的 Effect
  */
 export const saveConfigToFile = <T extends Record<string, unknown>>(
   configPath: string,
   config: T,
-): Effect.Effect<void, PlatformError, FileSystemInterface | PathInterface> =>
+): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
     const path = yield* PathTag

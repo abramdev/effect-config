@@ -35,7 +35,7 @@ describe('ConfigService', () => {
     )
   })
 
-  it('should create and use config service', async () => {
+  it('应该能够创建和使用配置服务', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -56,7 +56,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should have default values', async () => {
+  it('应该有默认值', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       const value = yield* config.get('name')
@@ -79,7 +79,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should check if a key exists', async () => {
+  it('应该检查键是否存在', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -101,7 +101,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should delete a key', async () => {
+  it('应该删除一个键', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -121,7 +121,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should clear all values', async () => {
+  it('应该清空所有值', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -155,7 +155,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should persist config to file', async () => {
+  it('应该持久化配置到文件', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       const fs = yield* FileSystem.FileSystem
@@ -182,7 +182,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should load config from file', async () => {
+  it('应该从文件加载配置', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -228,7 +228,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should manually save config', async () => {
+  it('应该手动保存配置', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       const fs = yield* FileSystem.FileSystem
@@ -255,7 +255,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should reload config from file', async () => {
+  it('应该从文件重新加载配置', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       const fs = yield* FileSystem.FileSystem
@@ -298,7 +298,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should store flat structure with dot notation keys', async () => {
+  it('应该使用点表示法键存储扁平结构', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       const fs = yield* FileSystem.FileSystem
@@ -324,7 +324,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should support array values', async () => {
+  it('应该支持数组值', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -355,7 +355,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should reject nested objects', async () => {
+  it('应该拒绝嵌套对象', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
       yield* config.set('database', { host: 'localhost', port: 5432 })
@@ -371,11 +371,11 @@ describe('ConfigService', () => {
 
     expect(exit._tag).toBe('Failure')
     if (exit._tag === 'Failure') {
-      expect(exit.cause._tag).toBe('Die')
+      expect(exit.cause._tag).toBe('Fail')
     }
   })
 
-  it('should support nested dot notation', async () => {
+  it('应该支持嵌套点表示法', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -404,7 +404,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should support null values', async () => {
+  it('应该支持 null 值', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
@@ -426,7 +426,7 @@ describe('ConfigService', () => {
     await Effect.runPromise(program.pipe(Effect.provide(layer)))
   })
 
-  it('should support boolean values', async () => {
+  it('应该支持布尔值', async () => {
     const program = Effect.gen(function* () {
       const config = yield* ConfigTag
 
