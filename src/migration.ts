@@ -5,6 +5,8 @@ import { ConfigValidationError } from './errors'
 import { MigrationParseError } from './errors'
 import { MigrationStepError } from './errors'
 import type { MigrationFunction } from './types'
+import type { ConfigError } from './errors'
+import { validateFlatStructure } from './validation'
 
 /** 默认版本字段名称 */
 export const DEFAULT_VERSION_FIELD = '_version'
@@ -504,4 +506,51 @@ export const validateMigrationChain = <T extends MigrationMap>(
     }
 
     return yield* Effect.void
+  })
+
+// ============================================================================
+// 配置迁移管道
+// ============================================================================
+
+/**
+ * 标准化的配置迁移和验证管道
+ *
+ * 执行顺序：迁移 → Schema验证 → 扁平结构验证 → 版本验证
+ *
+ * @template T - 配置类型
+ * @param config - 配置数据
+ * @param options - 迁移和验证选项
+ * @returns 迁移和验证后的配置 Effect
+ */
+export const configMigrationPipeline = <T extends Record<string, unknown>>(
+  config: T,
+  options: {
+    schema?: Schema.Schema<T>
+    migrations?: Record<string | number, MigrationFunction<unknown>>
+    configVersion?: string | number
+    enableMigration?: boolean
+  },
+): Effect.Effect<T, ConfigError> =>
+  Effect.gen(function* () {
+    const { schema, migrations, configVersion, enableMigration = true } = options
+
+    if (!enableMigration) {
+      return config
+    }
+
+    let result: T = config
+
+    if (migrations && configVersion) {
+      result = (yield* runMigrations(result, configVersion, migrations)) as T
+      yield* validateVersion(result, configVersion)
+    }
+
+    if (schema) {
+      const decoded = yield* Schema.decodeUnknown(schema)(result)
+      result = decoded
+    }
+
+    yield* validateFlatStructure(result)
+
+    return result
   })

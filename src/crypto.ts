@@ -4,6 +4,107 @@ import * as Redacted from 'effect/Redacted'
 
 import { EncryptionKeyError, EncryptionFormatError, EncryptionOperationError } from './errors'
 
+// ============================================================================
+// 加密模式检测
+// ============================================================================
+
+/**
+ * 加密模式类型
+ */
+export type EncryptionMode = 'none' | 'full' | 'field'
+
+/**
+ * 检测加密模式
+ *
+ * 通过检查 `_encrypted` 字段的类型来判断加密模式。
+ *
+ * @param data - 包含加密数据的对象
+ * @returns 加密模式：'full'（全量加密）、'field'（字段级加密）或 'none'（无加密）
+ */
+export const detectEncryptionMode = (data: Record<string, unknown>): EncryptionMode => {
+  const encryptedValue = data['_encrypted']
+
+  if (typeof encryptedValue === 'string' && encryptedValue.length > 0) {
+    return 'full'
+  }
+
+  if (
+    typeof encryptedValue === 'object' &&
+    encryptedValue !== null &&
+    Object.keys(encryptedValue).length > 0
+  ) {
+    return 'field'
+  }
+
+  return 'none'
+}
+
+// ============================================================================
+// 版本和加密容器辅助函数
+// ============================================================================
+
+/**
+ * 添加版本字段到数据对象
+ *
+ * @template T - 对象类型
+ * @param data - 原始数据对象
+ * @param configVersion - 配置版本号
+ * @param versionField - 版本字段名（默认：'_version'）
+ * @returns 带有版本字段的对象
+ */
+export const addVersionToData = <T extends Record<string, unknown>>(
+  data: T,
+  configVersion?: string | number,
+  versionField: string = '_version',
+): T & Record<typeof versionField, string | number> => {
+  return {
+    ...data,
+    [versionField]: (data[versionField as keyof T] as string | number) ?? configVersion,
+  } as T & Record<typeof versionField, string | number>
+}
+
+/**
+ * 创建全量加密容器
+ *
+ * @param encrypted - 加密后的数据
+ * @param config - 原始配置对象
+ * @param options - 选项
+ * @returns 包含加密数据和版本字段的容器对象
+ */
+export const createFullEncryptionContainer = (
+  encrypted: string,
+  config: Record<string, unknown>,
+  options?: { configVersion?: string | number },
+): Record<string, unknown> => {
+  return {
+    _encrypted: encrypted,
+    _version: config._version || options?.configVersion,
+  }
+}
+
+/**
+ * 创建字段级加密容器
+ *
+ * @param encryptedData - 加密后的字段数据
+ * @param config - 原始配置对象
+ * @param options - 选项
+ * @returns 包含加密字段和版本字段的容器对象
+ */
+export const createFieldEncryptionContainer = (
+  encryptedData: Record<string, unknown>,
+  config: Record<string, unknown>,
+  options?: { configVersion?: string | number },
+): Record<string, unknown> => {
+  return {
+    ...encryptedData,
+    _version: config._version || options?.configVersion,
+  }
+}
+
+// ============================================================================
+// 密钥派生和加密/解密
+// ============================================================================
+
 // 盐值长度（字节）
 const SALT_LENGTH = 16
 // 密钥长度（字节）

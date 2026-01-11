@@ -1,12 +1,14 @@
 import * as Effect from 'effect/Effect'
 import * as Either from 'effect/Either'
 import * as Schema from 'effect/Schema'
+import type { ParseError } from 'effect/ParseResult'
 
 import {
   ConfigValidationErrors,
   TypeValidationError,
   ConfigValidationError,
   RequiredFieldError,
+  JsonSerializeError,
 } from './errors'
 import { isFlatValue } from './file'
 
@@ -219,4 +221,57 @@ export const validateRequiredFields = (
       message: `发现 ${errors.length} 个必填字段缺失`,
     }),
   )
+}
+
+// ============================================================================
+// 配置序列化/反序列化验证
+// ============================================================================
+
+/**
+ * 验证配置（保存前）
+ *
+ * @template T - 配置类型
+ * @param config - 要验证的配置
+ * @param schema - 可选的 Schema
+ * @param configPath - 配置文件路径（用于错误信息）
+ * @returns 验证后的配置 Effect
+ */
+export const validateConfigForSave = <T>(
+  config: T,
+  schema?: Schema.Schema<T>,
+  configPath?: string,
+): Effect.Effect<T, JsonSerializeError> => {
+  if (!schema) {
+    return Effect.succeed(config)
+  }
+
+  return Schema.decodeUnknown(schema)(config).pipe(
+    Effect.mapError(
+      (error) =>
+        new JsonSerializeError({
+          message: `配置验证失败${configPath ? ` [${configPath}]` : ''}: ${error}`,
+          data: config,
+          cause: error,
+        }),
+    ),
+  )
+}
+
+/**
+ * 解码配置（加载后）
+ *
+ * @template T - 配置类型
+ * @param config - 要解码的配置
+ * @param schema - 可选的 Schema
+ * @returns 解码后的配置 Effect
+ */
+export const decodeConfigAfterLoad = <T>(
+  config: T,
+  schema?: Schema.Schema<T>,
+): Effect.Effect<T, ParseError | never> => {
+  if (!schema) {
+    return Effect.succeed(config)
+  }
+
+  return Schema.decodeUnknown(schema)(config)
 }

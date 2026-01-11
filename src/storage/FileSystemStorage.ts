@@ -9,18 +9,24 @@ import type { Scope as ScopeInterface } from 'effect/Scope'
 import {
   EncryptionFormatError,
   FileWatchError,
-  JsonParseError,
-  JsonSerializeError,
   FileNotFoundError,
   PermissionDeniedError,
 } from '../errors'
 import { StorageTag } from '../types'
 import { writeFileAtomic } from '../file'
-import { deriveKeyFromRedacted, encrypt, decrypt } from '../crypto'
+import {
+  deriveKeyFromRedacted,
+  encrypt,
+  decrypt,
+  detectEncryptionMode,
+  createFullEncryptionContainer,
+  createFieldEncryptionContainer,
+} from '../crypto'
 import { getSensitiveFieldPaths, encryptFields, decryptFields } from '../sensitive'
-import { runMigrations, validateVersion } from '../migration'
-import { validateFlatStructure } from '../validation'
 import { isPlatformError } from '@effect/platform/Error'
+import { parseJsonObject, jsonSerialize } from '../json-utils'
+import { validateConfigForSave } from '../validation'
+import { configMigrationPipeline } from '../migration'
 
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
@@ -118,59 +124,22 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
       let parsed: Record<string, unknown>
 
       if (shouldDecrypt) {
-        const encryptedData = yield* Effect.try({
-          try: () => JSON.parse(content) as Record<string, unknown>,
-          catch: (error) =>
-            new JsonParseError({
-              message: `解析加密数据失败 [${configPath}]: ${error}`,
-              content: content.substring(0, 200),
-              cause: error,
-            }),
-        })
+        const encryptedData = yield* parseJsonObject<Record<string, unknown>>(content)
+        const mode = detectEncryptionMode(encryptedData)
 
-        // Determine encryption mode (same logic as file.ts)
-        const encryptedValue = encryptedData['_encrypted']
-        const isFullEncryption = typeof encryptedValue === 'string' && encryptedValue.length > 0
-        const isFieldEncryption =
-          typeof encryptedValue === 'object' &&
-          encryptedValue !== null &&
-          Object.keys(encryptedValue).length > 0
-
-        if (isFullEncryption) {
-          // Handle full-file encryption
-          const encryptedPayload = encryptedValue as string
-
+        if (mode === 'full') {
+          const encryptedPayload = encryptedData['_encrypted'] as string
           const json = Buffer.from(encryptedPayload, 'base64').toString('utf8')
-          const { s } = yield* Effect.try({
-            try: () => JSON.parse(json) as { s: string; i: string; a: string; d: string },
-            catch: (error) =>
-              new JsonParseError({
-                message: `解析加密元数据失败 [${configPath}]: ${error}`,
-                content: json.substring(0, 200),
-                cause: error,
-              }),
-          })
+          const { s } = yield* parseJsonObject<{ s: string; i: string; a: string; d: string }>(json)
           const salt = Buffer.from(s, 'hex')
 
           const { key: keyBuffer } = yield* deriveKeyFromRedacted(options.encryptionKey, salt)
           const decrypted = yield* decrypt(encryptedPayload, keyBuffer)
           content = String(decrypted.data)
-        } else if (isFieldEncryption) {
-          // Handle field-level encryption
-          const decrypted = yield* decryptFields(
-            encryptedData as Record<string, unknown>,
-            options.encryptionKey,
-          )
+        } else if (mode === 'field') {
+          const decrypted = yield* decryptFields(encryptedData, options.encryptionKey)
           parsed = decrypted as Record<string, unknown>
-          content = yield* Effect.try({
-            try: () => JSON.stringify(parsed),
-            catch: (error) =>
-              new JsonSerializeError({
-                message: `序列化解密数据失败 [${configPath}]: ${error}`,
-                data: parsed,
-                cause: error,
-              }),
-          })
+          content = yield* jsonSerialize(parsed, `序列化解密数据失败 [${configPath}]`)
         } else {
           return yield* Effect.fail(
             new EncryptionFormatError({
@@ -185,34 +154,20 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
       if (options?.deserialize) {
         parsed = yield* options.deserialize(content)
       } else {
-        parsed = yield* Effect.try({
-          try: () => JSON.parse(content) as Record<string, unknown>,
-          catch: (error) =>
-            new JsonParseError({
-              message: `解析配置失败 [${configPath}]: ${error}`,
-              content: content.substring(0, 200),
-              cause: error,
-            }),
-        })
+        parsed = yield* parseJsonObject<Record<string, unknown>>(content)
       }
 
       let merged: T = { ...defaults, ...parsed } as T
 
-      // Migration toggle from options.
       const migrationEnabled = options?.enableMigration !== false
 
       if (migrationEnabled) {
-        if (schema) {
-          const decoded = yield* Schema.decodeUnknown(schema)(merged)
-          merged = decoded
-        }
-
-        yield* validateFlatStructure(merged)
-
-        if (options?.migrations && options?.configVersion) {
-          merged = (yield* runMigrations(merged, options.configVersion, options.migrations)) as T
-          yield* validateVersion(merged, options.configVersion)
-        }
+        merged = yield* configMigrationPipeline(merged, {
+          schema,
+          migrations: options?.migrations,
+          configVersion: options?.configVersion,
+          enableMigration: true,
+        })
       }
 
       return merged as T
@@ -235,87 +190,49 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
     const configPath = this.config.configPath
 
     return Effect.gen(function* () {
-      // Validate config against schema before encryption (prevents encrypting invalid data)
-      if (options?.schema) {
-        const validated = yield* Schema.decodeUnknown(options.schema)(config).pipe(
-          Effect.mapError(
-            (error) =>
-              new JsonSerializeError({
-                message: `配置验证失败 [${configPath}]: ${error}`,
-                data: config,
-                cause: error,
-              }),
-          ),
-        )
-        config = validated as T
-      }
+      config = yield* validateConfigForSave(config, options?.schema, configPath)
 
       let content: string
 
       if (options?.serialize) {
         content = yield* options.serialize(config)
       } else {
-        content = yield* Effect.try({
-          try: () => JSON.stringify(config, null, 2),
-          catch: (error) =>
-            new JsonSerializeError({
-              message: `序列化配置失败 [${configPath}]: ${error}`,
-              data: config,
-              cause: error,
-            }),
-        })
+        content = yield* jsonSerialize(config, `序列化配置失败 [${configPath}]`, 2)
       }
 
       if (options?.encryptionKey !== undefined) {
         const sensitivePaths = options.schema ? yield* getSensitiveFieldPaths(options.schema) : []
 
         if (sensitivePaths.length > 0) {
-          // Field-level encryption
           const encryptedData = yield* encryptFields(
             config as Record<string, unknown>,
             sensitivePaths,
             options.encryptionKey,
           )
 
-          const container = {
-            ...encryptedData,
-            _version: config._version || options.configVersion,
-          }
-
-          content = yield* Effect.try({
-            try: () => JSON.stringify(container, null, 2),
-            catch: (error) =>
-              new JsonSerializeError({
-                message: `序列化加密数据失败 [${configPath}]: ${error}`,
-                data: container,
-                cause: error,
-              }),
+          const container = createFieldEncryptionContainer(encryptedData, config, {
+            configVersion: options.configVersion,
           })
+
+          content = yield* jsonSerialize(container, `序列化加密数据失败 [${configPath}]`, 2)
         } else {
-          // Full-file encryption
           const { key: keyBuffer, salt: saltValue } = yield* deriveKeyFromRedacted(
             options.encryptionKey,
           )
           const encrypted = yield* encrypt(content, keyBuffer, saltValue)
 
-          const encryptedContainer = {
-            _encrypted: encrypted,
-            _version: config._version || options.configVersion,
-          }
-
-          content = yield* Effect.try({
-            try: () => JSON.stringify(encryptedContainer, null, 2),
-            catch: (error) =>
-              new JsonSerializeError({
-                message: `序列化加密数据失败 [${configPath}]: ${error}`,
-                data: encryptedContainer,
-                cause: error,
-              }),
+          const encryptedContainer = createFullEncryptionContainer(encrypted, config, {
+            configVersion: options.configVersion,
           })
+
+          content = yield* jsonSerialize(
+            encryptedContainer,
+            `序列化加密数据失败 [${configPath}]`,
+            2,
+          )
         }
       }
 
-      // Default to safe fsync behavior
       const fsync = options?.fsync ?? true
       yield* writeFileAtomic(configPath, content, { fsync }).pipe(
         Effect.mapError(convertPlatformError(configPath)),

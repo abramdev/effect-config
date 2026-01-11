@@ -1,6 +1,16 @@
 export { ConfigTag, ConfigLive, ConfigLayer, makeConfig } from './service'
 
 export { FileSystemStorageLive, MemoryStorageLive } from './storage'
+export { jsonParse, jsonSerialize, parseJsonString, parseJsonObject } from './json-utils'
+export { validateConfigForSave, decodeConfigAfterLoad } from './validation'
+export {
+  detectEncryptionMode,
+  addVersionToData,
+  createFullEncryptionContainer,
+  createFieldEncryptionContainer,
+  type EncryptionMode,
+} from './crypto'
+export { configMigrationPipeline } from './migration'
 export {
   getConfigPath,
   loadConfigFromFile,
