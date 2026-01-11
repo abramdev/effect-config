@@ -1,4 +1,4 @@
-const { isFlatValue } = await import('../src/file.ts')
+import { isFlatValue } from '../src/file.ts'
 
 describe('isFlatValue', () => {
   it('应该返回 true 对于基本类型', () => {

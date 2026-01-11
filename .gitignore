@@ -28,6 +28,10 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .tsbuildinfo
 .bun-cache
 
+# TypeScript Language Service patch
+node_modules/typescript/lib/typescript.js.backup
+node_modules/typescript/lib/_tsc.js.backup
+
 # IntelliJ based IDEs
 .idea
 

@@ -1,3 +1,3 @@
-export { FileSystemStorage } from './FileSystemStorage'
-export { MemoryStorage } from './MemoryStorage'
+export { FileSystemStorage, FileSystemStorageLive } from './FileSystemStorage'
+export { MemoryStorage, MemoryStorageLive } from './MemoryStorage'
 export type { FileSystemStorageConfig } from './FileSystemStorage'

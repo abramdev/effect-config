@@ -1,9 +1,85 @@
 import { describe, it, expect } from 'bun:test'
 import * as Effect from 'effect/Effect'
-import { compareVersions, runMigrations } from '../src/migration'
-import { MigrationError } from '../src/types'
+import * as Schema from 'effect/Schema'
+import {
+  compareVersions,
+  runMigrations,
+  parseVersionParts,
+  runMigrationsTyped,
+  validateMigrationChain,
+  type MigrationMap,
+} from '../src/migration'
+import { MigrationStepError, MigrationParseError } from '../src/errors'
 
 describe('migration', () => {
+  describe('parseVersionParts', () => {
+    it('should parse numeric version', async () => {
+      const result = await Effect.runPromise(parseVersionParts(1))
+      expect(result).toEqual([1])
+    })
+
+    it('should parse simple string version', async () => {
+      const result = await Effect.runPromise(parseVersionParts('1.2.3'))
+      expect(result).toEqual([1, 2, 3])
+    })
+
+    it('should parse version with multiple parts', async () => {
+      const result = await Effect.runPromise(parseVersionParts('1.2.3.4.5'))
+      expect(result).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it('should parse version with zeros', async () => {
+      const result = await Effect.runPromise(parseVersionParts('1.0.0'))
+      expect(result).toEqual([1, 0, 0])
+    })
+
+    it('should fail on empty part', async () => {
+      const result = await Effect.runPromise(Effect.either(parseVersionParts('1..3')))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationParseError)
+        expect(result.left.message).toContain('空部分')
+      }
+    })
+
+    it('should fail on empty part at start', async () => {
+      const result = await Effect.runPromise(Effect.either(parseVersionParts('.1.2')))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationParseError)
+        expect(result.left.message).toContain('空部分')
+      }
+    })
+
+    it('should fail on empty part at end', async () => {
+      const result = await Effect.runPromise(Effect.either(parseVersionParts('1.2.')))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationParseError)
+        expect(result.left.message).toContain('空部分')
+      }
+    })
+
+    it('should fail on non-numeric part', async () => {
+      const result = await Effect.runPromise(Effect.either(parseVersionParts('1.a.3')))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationParseError)
+        expect(result.left.message).toContain('非数字部分')
+      }
+    })
+
+    it('should parse single part string version', async () => {
+      const result = await Effect.runPromise(parseVersionParts('1'))
+      expect(result).toEqual([1])
+    })
+
+    it('should parse two part string version', async () => {
+      const result = await Effect.runPromise(parseVersionParts('1.2'))
+      expect(result).toEqual([1, 2])
+    })
+  })
+
   describe('compareVersions', () => {
     it('should return 1 for greater first version', () => {
       expect(compareVersions([2, 0, 0], [1, 0, 0])).toBe(1)
@@ -56,7 +132,7 @@ describe('migration', () => {
     })
 
     it('should return data unchanged when currentVersion matches oldVersion', async () => {
-      const oldData = { _configVersion: '1.0.0', key: 'value' }
+      const oldData = { _version: '1.0.0', key: 'value' }
       const migrations = {
         '1.0.0': (data: any) => Effect.sync(() => ({ ...data, newField: 'added' })),
       }
@@ -77,7 +153,7 @@ describe('migration', () => {
       expect(result).toEqual({
         oldField: 'value',
         newField: 'added',
-        _configVersion: '1.0.0',
+        _version: '1.0.0',
       })
     })
 
@@ -94,12 +170,12 @@ describe('migration', () => {
         field1: 'value',
         field2: 'added',
         field3: 'added',
-        _configVersion: '2.0.0',
+        _version: '2.0.0',
       })
     })
 
     it('should skip migrations before old version', async () => {
-      const oldData = { _configVersion: '2.0.0', field1: 'value' }
+      const oldData = { _version: '2.0.0', field1: 'value' }
       const migrations = {
         '1.0.0': (data: any) => Effect.sync(() => ({ ...data, skipped: 'true' })),
         '3.0.0': (data: any) => Effect.sync(() => ({ ...data, field2: 'added' })),
@@ -110,7 +186,7 @@ describe('migration', () => {
       expect(result).toEqual({
         field1: 'value',
         field2: 'added',
-        _configVersion: '3.0.0',
+        _version: '3.0.0',
       })
     })
 
@@ -127,7 +203,7 @@ describe('migration', () => {
         field1: 'value',
         field2: 'added',
         field3: 'added',
-        _configVersion: '2',
+        _version: '2',
       })
     })
 
@@ -140,12 +216,11 @@ describe('migration', () => {
 
       const result = await Effect.runPromise(runMigrations(oldData, 2, migrations))
 
-      // 两个迁移都应该执行，但 _configVersion 可能是最后执行的迁移的键
       expect(result).toEqual({
         field1: 'value',
         v1: 'done',
         v2: 'done',
-        _configVersion: '1.0.0', // Object.keys 的顺序不确定，可能是 "1.0.0" 或 2
+        _version: '2',
       })
     })
 
@@ -172,7 +247,7 @@ describe('migration', () => {
       const result = await Effect.runPromise(runMigrations(oldData, '3.0.0', migrations))
 
       expect((result as any).count).toBe(14) // (1 + 1) * 2 + 10
-      expect((result as any)._configVersion).toBe('3.0.0')
+      expect((result as any)._version).toBe('3.0.0')
     })
 
     it('should fail on migration error', async () => {
@@ -180,10 +255,11 @@ describe('migration', () => {
       const migrations: Record<string | number, any> = {
         '1.0.0': () =>
           Effect.fail(
-            new MigrationError({
+            new MigrationStepError({
               message: 'Migration failed',
               fromVersion: 'unknown',
               toVersion: '1.0.0',
+              cause: undefined,
             }),
           ),
       }
@@ -194,13 +270,13 @@ describe('migration', () => {
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
-        expect(result.left).toBeInstanceOf(MigrationError)
+        expect(result.left).toBeInstanceOf(MigrationStepError)
         expect(result.left.message).toContain('Migration failed')
       }
     })
 
     it('should handle version without dots', async () => {
-      const oldData = { _configVersion: '1', field: 'value' }
+      const oldData = { _version: '1', field: 'value' }
       const migrations = {
         '1': (data: any) => Effect.sync(() => ({ ...data, migrated: true })),
         '2': (data: any) => Effect.sync(() => ({ ...data, migrated2: true })),
@@ -211,7 +287,7 @@ describe('migration', () => {
       expect(result).toEqual({
         field: 'value',
         migrated2: true,
-        _configVersion: '2',
+        _version: '2',
       })
     })
 
@@ -232,23 +308,233 @@ describe('migration', () => {
         v2: true,
         v3: true,
         v4: true,
-        _configVersion: '2.0.0',
+        _version: '2.0.0',
       })
     })
 
-    it('should handle missing _configVersion in old data', async () => {
-      const oldData = { field: 'value' }
-      const migrations = {
-        '1.0.0': (data: any) => Effect.sync(() => ({ ...data, migrated: true })),
+    it('should handle missing _version field', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+          migrateFrom: (data) =>
+            Effect.sync(() => ({
+              username: (data as any).name,
+              _version: '2.0.0',
+            })),
+        },
       }
+      const oldData = { name: 'test', _version: '1.0.0' }
+      const result = await Effect.runPromise(runMigrationsTyped(oldData, '2.0.0', migrations))
+      expect((result as any).username).toBe('test')
+    })
 
-      const result = await Effect.runPromise(runMigrations(oldData, '1.0.0', migrations))
+    it('should stop at target version', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+          migrateFrom: (data) =>
+            Effect.sync(() => ({
+              username: (data as any).name,
+              _version: '2.0.0',
+            })),
+        },
+        '3.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            age: Schema.Number,
+            _version: Schema.Literal('3.0.0'),
+          }),
+          migrateFrom: (data) =>
+            Effect.sync(() => ({
+              ...(data as any),
+              age: 30,
+              _version: '3.0.0',
+            })),
+        },
+      }
+      const oldData = { name: 'test', _version: '1.0.0' }
+      const result = await Effect.runPromise(runMigrationsTyped(oldData, '2.0.0', migrations))
+      expect((result as any)._version).toBe('2.0.0')
+      expect((result as any).age).toBeUndefined()
+    })
 
-      expect(result).toEqual({
-        field: 'value',
-        migrated: true,
-        _configVersion: '1.0.0',
-      })
+    it('should fail on migration error', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+          migrateFrom: () =>
+            Effect.fail(
+              new MigrationStepError({
+                message: 'Migration failed',
+                fromVersion: '1.0.0',
+                toVersion: '2.0.0',
+                cause: undefined,
+              }),
+            ),
+        },
+      }
+      const oldData = { name: 'test', _version: '1.0.0' }
+      const result = await Effect.runPromise(
+        Effect.either(runMigrationsTyped(oldData, '2.0.0', migrations)),
+      )
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationStepError)
+        expect(result.left.message).toContain('迁移失败')
+      }
+    })
+  })
+
+  describe('validateMigrationChain', () => {
+    it('should pass with valid migration chain', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+          migrateFrom: () =>
+            Effect.sync(() => ({
+              username: 'test',
+              _version: '2.0.0',
+            })),
+        },
+      }
+      const result = await Effect.runPromise(validateMigrationChain(migrations))
+      expect(result).toBeUndefined()
+    })
+
+    it('should pass with single version', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+      }
+      const result = await Effect.runPromise(validateMigrationChain(migrations))
+      expect(result).toBeUndefined()
+    })
+
+    it('should pass with empty migration map', async () => {
+      const migrations: MigrationMap = {}
+      const result = await Effect.runPromise(validateMigrationChain(migrations))
+      expect(result).toBeUndefined()
+    })
+
+    it('should fail when first version has migrateFrom', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+          migrateFrom: () =>
+            Effect.sync(() => ({
+              name: 'test',
+              _version: '1.0.0',
+            })),
+        },
+      }
+      const result = await Effect.runPromise(Effect.either(validateMigrationChain(migrations)))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationStepError)
+        expect(result.left.message).toContain('不应该定义 migrateFrom')
+      }
+    })
+
+    it('should fail when middle version has no migrateFrom', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+        },
+        '3.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            language: Schema.String,
+            _version: Schema.Literal('3.0.0'),
+          }),
+          migrateFrom: () =>
+            Effect.sync(() => ({
+              username: 'test',
+              language: 'en',
+              _version: '3.0.0',
+            })),
+        },
+      }
+      const result = await Effect.runPromise(Effect.either(validateMigrationChain(migrations)))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationStepError)
+        expect(result.left.message).toContain('缺少 migrateFrom 函数')
+      }
+    })
+
+    it('should fail when last version has no migrateFrom', async () => {
+      const migrations: MigrationMap = {
+        '1.0.0': {
+          schema: Schema.Struct({
+            name: Schema.String,
+            _version: Schema.Literal('1.0.0'),
+          }),
+        },
+        '2.0.0': {
+          schema: Schema.Struct({
+            username: Schema.String,
+            _version: Schema.Literal('2.0.0'),
+          }),
+        },
+      }
+      const result = await Effect.runPromise(Effect.either(validateMigrationChain(migrations)))
+      expect(result._tag).toBe('Left')
+      if (result._tag === 'Left') {
+        expect(result.left).toBeInstanceOf(MigrationStepError)
+        expect(result.left.message).toContain('缺少 migrateFrom 函数')
+      }
     })
   })
 })

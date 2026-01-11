@@ -5,16 +5,24 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022"],
-    "types": ["bun-types"],
+    "outDir": "./dist",
     "declaration": true,
     "declarationDir": "./dist",
-    "declarationMap": true,
-    "emitDeclarationOnly": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "allowSyntheticDefaultImports": true
+    "rootDir": "./src",
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "namespaceImportPackages": ["effect", "schema"],
+        "setup": {
+          "namespaceImportDeclarations": [
+            {
+              "name": "effect",
+              "asNamespace": "effect"
+            }
+          ]
+        }
+      }
+    ]
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test"]

@@ -1,4 +1,6 @@
 export { ConfigTag, ConfigLive, ConfigLayer, makeConfig } from './service'
+
+export { FileSystemStorageLive, MemoryStorageLive } from './storage'
 export {
   getConfigPath,
   loadConfigFromFile,
@@ -8,16 +10,77 @@ export {
   type WriteFileAtomicOptions,
   isFlatValue,
 } from './file'
-export { deriveKey, encrypt, decrypt } from './crypto'
-export { runMigrations } from './migration'
-export { validateFlatStructure } from './validation'
+export { deriveKey, deriveKeyFromRedacted, encrypt, decrypt } from './crypto'
+export {
+  SENSITIVE_FIELD,
+  getSensitiveFieldPaths,
+  encryptFields,
+  decryptFields,
+  type EncryptedField,
+  type EncryptedDataContainer,
+} from './sensitive'
+export {
+  runMigrations,
+  runMigrationsTyped,
+  validateMigrationChain,
+  validateVersion,
+  DEFAULT_VERSION_FIELD,
+} from './migration'
+export type { VersionMigration, MigrationMap } from './migration'
+export {
+  validateFlatStructure,
+  validateType,
+  validateTypes,
+  validateRequiredFields,
+} from './validation'
+export {
+  addVersionField,
+  createVersionConstraintSchema,
+  mergeVersionField,
+  extractBaseSchema,
+  createVersionSchemas,
+} from './schema'
 export type {
   Config,
   ConfigOptions,
-  ConfigValue,
   FlatConfigValue,
   OnDidChangeCallback,
   OnDidAnyChangeCallback,
   Unsubscribe,
+  Storage,
 } from './types'
-export { ConfigValidationError, ConfigParseError, EncryptionError, MigrationError } from './types'
+export { StorageTag } from './types'
+
+// ============================================================================
+// 错误类型导出（所有错误类型）
+// ============================================================================
+
+export type {
+  ConfigError,
+  FileError,
+  ValidationError,
+  SerializationError,
+  EncryptionError,
+  MigrationError,
+} from './errors'
+
+export {
+  FileNotFoundError,
+  PermissionDeniedError,
+  FileReadError,
+  FileWriteError,
+  FileWatchError,
+  TypeValidationError,
+  RequiredFieldError,
+  ConfigValidationErrors,
+  ConfigValidationError,
+  JsonParseError,
+  JsonSerializeError,
+  DeserializeError,
+  SerializeError,
+  EncryptionKeyError,
+  EncryptionFormatError,
+  EncryptionOperationError,
+  MigrationParseError,
+  MigrationStepError,
+} from './errors'

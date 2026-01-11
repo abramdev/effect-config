@@ -9,20 +9,19 @@ Data is saved in the config.json file under the `app.getPath('userData')` direct
 ## Core Features
 
 ### 1. Simple Data Storage
+
 - Store data using key-value pairs
 - Automatic serialization/deserialization to JSON format
 - Automatic saving to file system
 
-### 2. Dot Notation Support
-- Support accessing nested properties using dot notation
-- Can be controlled with `accessPropertiesByDotNotation` option
+### 2. Schema Validation
 
-### 3. Schema Validation
 - Use JSON Schema for data validation
 - Support for type, range, format and other constraints
 - Provide default value settings
 
 ### 4. Automatic Persistence
+
 - Data automatically saved to disk
 - No need to manually call save methods
 - Automatic file read/write handling
@@ -30,6 +29,7 @@ Data is saved in the config.json file under the `app.getPath('userData')` direct
 ## API Methods
 
 ### Constructor
+
 ```javascript
 import Store from 'electron-store';
 
@@ -37,172 +37,183 @@ const store = new Store(options?);
 ```
 
 ### get(key)
+
 Get value for specified key.
 
 ### set(key, value) or set(object)
+
 Set key-value pair or multiple key-value pairs.
 
 ### delete(key)
+
 Delete specified key.
 
 ### clear()
+
 Clear all data.
 
 ### has(key)
+
 Check if specified key exists.
 
 ### onDidChange(key, callback)
+
 Listen for data change events.
 
 ## Configuration Options
 
 ### name
+
 Name of the storage file (default: 'config')
 
 ### cwd
+
 Directory path for storage file (default: `app.getPath('userData')`)
 
 ### encryptionKey
+
 Key for encrypting stored data (optional)
 
-### accessPropertiesByDotNotation
-Whether to allow accessing properties using dot notation (default: true)
-
 ### defaults
+
 Default value object
 
 ### schema
+
 JSON Schema definition for validating data
 
 ### fileExtension
+
 File extension (default: 'json')
 
 ### clearInvalidConfig
+
 Whether to clear config when invalid (default: false)
 
 ### serialize/deserialize
+
 Custom serialization/deserialization functions
 
 ## Usage Examples
 
 ### Basic Usage
-```javascript
-import Store from 'electron-store';
 
-const store = new Store();
+```javascript
+import Store from 'electron-store'
+
+const store = new Store()
 
 // Set data
-store.set('unicorn', '🦄');
-console.log(store.get('unicorn'));
+store.set('unicorn', '🦄')
+console.log(store.get('unicorn'))
 //=> '🦄'
 
 // Access nested properties using dot notation
-store.set('foo.bar', true);
-console.log(store.get('foo'));
+store.set('foo.bar', true)
+console.log(store.get('foo'))
 //=> {bar: true}
 
 // Delete data
-store.delete('unicorn');
-console.log(store.get('unicorn'));
+store.delete('unicorn')
+console.log(store.get('unicorn'))
 //=> undefined
 ```
 
 ### Nested Property Access
-```javascript
-import Store from 'electron-store';
 
-const store = new Store();
+```javascript
+import Store from 'electron-store'
+
+const store = new Store()
 
 store.set({
-    foo: {
-        bar: {
-            foobar: '🦄'
-        }
-    }
-});
+  foo: {
+    bar: {
+      foobar: '🦄',
+    },
+  },
+})
 
-console.log(store.get('foo.bar.foobar'));
+console.log(store.get('foo.bar.foobar'))
 //=> '🦄'
 ```
 
 ### Schema Validation
+
 ```javascript
-import Store from 'electron-store';
+import Store from 'electron-store'
 
 const schema = {
-    foo: {
-        type: 'number',
-        maximum: 100,
-        minimum: 1,
-        default: 50
-    },
-    bar: {
-        type: 'string',
-        format: 'url'
-    }
-};
+  foo: {
+    type: 'number',
+    maximum: 100,
+    minimum: 1,
+    default: 50,
+  },
+  bar: {
+    type: 'string',
+    format: 'url',
+  },
+}
 
-const store = new Store({schema});
+const store = new Store({ schema })
 
-console.log(store.get('foo'));
+console.log(store.get('foo'))
 //=> 50
 
-store.set('foo', '1');
+store.set('foo', '1')
 // [Error: Config schema violation: `foo` should be number]
 ```
 
-### Disable Dot Notation
-```javascript
-const store = new Store({accessPropertiesByDotNotation: false});
-
-store.set({
-    'foo.bar.foobar': '🦄'
-});
-
-console.log(store.get('foo.bar.foobar'));
-//=> '🦄'
-```
-
 ### Set Default Values
+
 ```javascript
 const store = new Store({
-    defaults: {
-        settings: {
-            theme: 'dark',
-            language: 'zh-CN'
-        }
-    }
-});
+  defaults: {
+    settings: {
+      theme: 'dark',
+      language: 'zh-CN',
+    },
+  },
+})
 ```
 
 ### Listen for Data Changes
+
 ```javascript
 store.onDidChange('theme', (newValue, oldValue) => {
-    console.log(`Theme changed from ${oldValue} to ${newValue}`);
-});
+  console.log(`Theme changed from ${oldValue} to ${newValue}`)
+})
 ```
 
 ## Main Features
 
 ### 1. Type Safety
+
 Provides type validation through JSON Schema, ensuring data structure correctness.
 
 ### 2. Encryption Support
+
 Supports using encryption keys to protect stored data.
 
 ### 3. Inter-Process Synchronization
+
 Automatically syncs data changes in multi-window Electron applications.
 
 ### 4. Performance Optimization
+
 Uses memory cache to reduce file I/O operations.
 
 ### 5. Cross-Platform
+
 Maintains consistent behavior across Windows, macOS and Linux.
 
 ### 6. Extensibility
+
 Supports custom serialization and deserialization functions.
 
 ### 7. TypeScript Support
+
 Provides complete type definition files.
 
 ## Best Practices
@@ -226,17 +237,22 @@ npm install electron-store
 ## FAQ
 
 ### Where is data stored?
+
 Data is by default stored in the directory returned by `app.getPath('userData')`, file name is `config.json`.
 
 ### How to use in Electron applications?
+
 Recommended to initialize store in the main process and communicate with render processes via IPC.
 
 ### How to migrate data?
+
 You can read old data and write new structure using set method, or use custom migration logic.
 
 ## License
+
 MIT License
 
 ## More Information
+
 - GitHub: https://github.com/sindresorhus/electron-store
 - JSON Schema: https://json-schema.org/

@@ -2,34 +2,28 @@ import type {
   ConfigOptions,
   Config,
   FlatConfigValue,
-  ConfigError,
   ConfigChangeEvent,
   OnDidChangeCallback,
   OnDidAnyChangeCallback,
   Unsubscribe,
 } from './types'
-import { ConfigValidationError } from './types'
-import type { PlatformError } from '@effect/platform/Error'
+import type { ConfigError } from './errors'
+import { ConfigValidationError } from './errors'
 import type { Scope as ScopeInterface } from 'effect/Scope'
 
-import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Stream from 'effect/Stream'
-import * as ParseResult from 'effect/ParseResult'
-import * as Queue from 'effect/Queue'
 import * as Fiber from 'effect/Fiber'
 import * as PubSub from 'effect/PubSub'
-import { FileSystem as FileSystemTag } from '@effect/platform/FileSystem'
 import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSystem'
-import type { WatchEvent } from '@effect/platform/FileSystem'
 import type { Path as PathInterface } from '@effect/platform/Path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
-import { getConfigPath, loadConfigFromFile, saveConfigToFile, isFlatValue } from './file'
+import { getConfigPath, isFlatValue, loadConfigFromFile, saveConfigToFile } from './file'
 
 /**
  * 创建配置服务实例
@@ -48,7 +42,7 @@ import { getConfigPath, loadConfigFromFile, saveConfigToFile, isFlatValue } from
  * @returns 返回配置服务实例的 Effect
  */
 export const makeConfig = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T> = {},
+  options: ConfigOptions<T>,
 ): Effect.Effect<
   Config<T, FileSystemInterface | PathInterface | ScopeInterface>,
   ConfigError,
@@ -63,7 +57,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
     }
 
     /** 配置文件的完整路径 */
-    const configPath = yield* getConfigPath(mergedOptions)
+    const configPath = yield* getConfigPath(mergedOptions as ConfigOptions<Record<string, unknown>>)
 
     /** 配置的默认值 */
     const defaults = mergedOptions.defaults ?? ({} as T)
@@ -114,9 +108,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
       ? PubSub.sliding<ConfigChangeEvent<T>>(eventCapacity)
       : PubSub.bounded<ConfigChangeEvent<T>>(eventCapacity)
 
-    /** 文件系统实例 */
-    const fs = yield* FileSystemTag
-
     /**
      * 保存配置到文件
      *
@@ -137,7 +128,7 @@ export const makeConfig = <T extends Record<string, unknown>>(
 
     /**
      * 防抖保存配置到文件
-     *
+     *6
      * 防抖保存操作以避免频繁的文件写入
      *
      * @returns 防抖保存操作的 Effect
@@ -225,33 +216,88 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /**
      * 设置配置项
      *
-     * 使用扁平结构设置指定键的配置值，并自动保存到文件
+     * 支持两种调用方式：
+     * 1. 设置单个键值: set('key', value)
+     * 2. 批量设置多个键值: set({ key1: value1, key2: value2 })
      *
-     * @param key - 使用扁平命名约定的配置键
-     * @param value - 要设置的配置值，必须是基本类型、null 或数组
+     * @param keyOrItems - 配置键或包含多个键值对的对象
+     * @param value - 配置值（仅在第一个参数为字符串时使用）
      * @returns 设置操作的 Effect
      * @throws PlatformError 文件操作失败时抛出
      */
     const set = (
-      key: string,
-      value: FlatConfigValue,
+      keyOrItems: string | Record<string, FlatConfigValue>,
+      value?: FlatConfigValue,
     ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
       Effect.gen(function* () {
-        if (!isFlatValue(value)) {
-          yield* Effect.fail(
-            new ConfigValidationError({
-              message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
-              key,
-              value,
+        if (typeof keyOrItems === 'string') {
+          if (value === undefined) {
+            return yield* Effect.fail(
+              new ConfigValidationError({
+                message: `配置项 "${keyOrItems}" 的值不能为 undefined`,
+                key: keyOrItems,
+                value,
+              }),
+            )
+          }
+
+          if (!isFlatValue(value)) {
+            return yield* Effect.fail(
+              new ConfigValidationError({
+                message: `配置项 "${keyOrItems}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+                key: keyOrItems,
+                value,
+              }),
+            )
+          }
+
+          const oldValue = yield* Ref.get(storeRef).pipe(
+            Effect.map((store) => store[keyOrItems as keyof T]),
+          )
+
+          yield* Ref.update(storeRef, (store) => ({
+            ...store,
+            [keyOrItems]: value as T[keyof T],
+          }))
+
+          yield* notifyChange(keyOrItems, value, oldValue as FlatConfigValue | undefined)
+        } else {
+          const items = keyOrItems
+
+          for (const [key, itemValue] of Object.entries(items)) {
+            if (!isFlatValue(itemValue)) {
+              return yield* Effect.fail(
+                new ConfigValidationError({
+                  message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+                  key,
+                  value: itemValue,
+                }),
+              )
+            }
+          }
+
+          const oldValues = yield* Ref.get(storeRef).pipe(
+            Effect.map((store) => {
+              const result: Record<string, FlatConfigValue | undefined> = {}
+              for (const key of Object.keys(items)) {
+                result[key] = store[key as keyof T] as FlatConfigValue | undefined
+              }
+              return result
             }),
           )
+
+          yield* Ref.update(storeRef, (store) => ({
+            ...store,
+            ...Object.fromEntries(
+              Object.entries(items).map(([key, itemValue]) => [key, itemValue as T[keyof T]]),
+            ),
+          }))
+
+          for (const [key, itemValue] of Object.entries(items)) {
+            yield* notifyChange(key, itemValue, oldValues[key])
+          }
         }
-        const oldValue = yield* Ref.get(storeRef).pipe(Effect.map((store) => store[key as keyof T]))
-        yield* Ref.update(storeRef, (store) => ({
-          ...store,
-          [key]: value as T[keyof T],
-        }))
-        yield* notifyChange(key, value, oldValue as FlatConfigValue | undefined)
+
         if (autoSave) {
           yield* debouncedSave()
         }
@@ -361,7 +407,11 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @throws ParseResult.ParseError 配置解析失败时抛出
      * @throws ConfigValidationError 配置验证失败时抛出
      */
-    const reload = (): Effect.Effect<void, ConfigError, FileSystemInterface> =>
+    const reload = (): Effect.Effect<
+      void,
+      ConfigError,
+      FileSystemInterface | PathInterface | ScopeInterface
+    > =>
       Effect.gen(function* () {
         // 获取当前配置用于比较
         const currentConfig = yield* Ref.get(storeRef)
@@ -404,20 +454,29 @@ export const makeConfig = <T extends Record<string, unknown>>(
       })
 
     if (shouldWatch) {
-      yield* Effect.fork(
-        fs.watch(configPath).pipe(
+      // 使用受控 Fiber 绑定监听生命周期。
+      yield* Effect.forkScoped(
+        mergedOptions.storage.watch().pipe(
           Stream.runForEach((event) => {
             if (event._tag === 'Update' || event._tag === 'Create') {
               return reload().pipe(
                 Effect.catchAllCause((cause) =>
-                  Effect.logError(`Failed to reload config: ${cause}`),
+                  Effect.logError('Failed to reload config').pipe(
+                    Effect.annotateLogs('path', configPath),
+                    Effect.annotateLogs('event', event._tag),
+                    Effect.annotateLogs('cause', String(cause)),
+                  ),
                 ),
               )
             }
             if (event._tag === 'Remove') {
               // 文件被删除时，保持当前状态，不重新加载
               // 这样即使配置文件被意外删除，内存中的配置仍然可用
-              return Effect.log(`配置文件已删除，保持内存中的配置状态`)
+              return Effect.log('配置文件已删除，保持内存中的配置状态').pipe(
+                Effect.annotateLogs('path', configPath),
+                Effect.annotateLogs('event', 'file_deleted'),
+                Effect.annotateLogs('action', 'preserve_state'),
+              )
             }
             return Effect.void
           }),
@@ -475,91 +534,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
       })
 
     /**
-     * 批量设置多个配置项
-     */
-    const setMultiple = (
-      items: Record<string, FlatConfigValue>,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
-      Effect.gen(function* () {
-        // 先验证所有项
-        for (const [key, value] of Object.entries(items)) {
-          if (!isFlatValue(value)) {
-            yield* Effect.fail(
-              new ConfigValidationError({
-                message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
-                key,
-                value,
-              }),
-            )
-          }
-        }
-
-        // 获取旧值用于通知
-        const oldValues = yield* Ref.get(storeRef).pipe(
-          Effect.map((store) => {
-            const result: Record<string, FlatConfigValue | undefined> = {}
-            for (const key of Object.keys(items)) {
-              result[key] = store[key as keyof T] as FlatConfigValue | undefined
-            }
-            return result
-          }),
-        )
-
-        // 一次性更新所有项
-        yield* Ref.update(storeRef, (store) => ({
-          ...store,
-          ...Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v as T[keyof T]])),
-        }))
-
-        // 通知所有变更
-        for (const [key, value] of Object.entries(items)) {
-          yield* notifyChange(key, value, oldValues[key])
-        }
-
-        if (autoSave) {
-          yield* debouncedSave()
-        }
-      })
-
-    /**
-     * 批量删除多个配置项
-     */
-    const deleteMultiple = (
-      keys: string[],
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
-      Effect.gen(function* () {
-        // 获取旧值用于通知
-        const oldValues = yield* Ref.get(storeRef).pipe(
-          Effect.map((store) => {
-            const result: Record<string, FlatConfigValue | undefined> = {}
-            for (const key of keys) {
-              result[key] = store[key as keyof T] as FlatConfigValue | undefined
-            }
-            return result
-          }),
-        )
-
-        // 一次性删除所有项
-        yield* Ref.modify(storeRef, (store) => {
-          const entries = Object.entries(store as Record<string, unknown>)
-          const filtered = entries.filter(([k]) => !keys.includes(k))
-          const newStore = Object.fromEntries(filtered)
-          return [void, newStore as T]
-        })
-
-        // 通知所有变更
-        for (const key of keys) {
-          if (key in oldValues && oldValues[key] !== undefined) {
-            yield* notifyChange(key, undefined, oldValues[key])
-          }
-        }
-
-        if (autoSave) {
-          yield* debouncedSave()
-        }
-      })
-
-    /**
      * 使用 Stream 订阅特定键的变更事件
      *
      * 创建一个过滤到指定键的变更事件流
@@ -596,31 +570,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
         }),
       )
 
-    /**
-     * 获取指定前缀的所有配置项
-     *
-     * 返回以该前缀开头的键构建的对象，自动移除前缀
-     *
-     * @param prefix - 配置键前缀（例如："app"）
-     * @returns 包含所有匹配键值对的对象
-     */
-    const getGroup = (
-      prefix: string,
-    ): Effect.Effect<Record<string, FlatConfigValue>, never, never> =>
-      Ref.get(storeRef).pipe(
-        Effect.map((store) => {
-          const result: Record<string, FlatConfigValue> = {}
-          const prefixWithDot = `${prefix}.`
-          for (const [key, value] of Object.entries(store)) {
-            if (key.startsWith(prefixWithDot)) {
-              const newKey = key.slice(prefixWithDot.length)
-              result[newKey] = value as FlatConfigValue
-            }
-          }
-          return result
-        }),
-      )
-
     return {
       get,
       set,
@@ -631,11 +580,8 @@ export const makeConfig = <T extends Record<string, unknown>>(
       reload,
       onChange,
       onAnyChange,
-      setMultiple,
-      deleteMultiple,
       onChangeStream,
       onAnyChangeStream,
-      getGroup,
     }
   })
 }
@@ -644,34 +590,25 @@ export const makeConfig = <T extends Record<string, unknown>>(
  * 配置服务的 Context Tag
  *
  * 用于在 Effect 上下文中获取配置服务实例。
- * @deprecated 使用 createConfigTag 以获得更好的类型安全
  */
-export const ConfigTag =
-  Context.GenericTag<Config<any, FileSystemInterface | PathInterface | ScopeInterface>>('Config')
+export class ConfigTag extends Effect.Service<ConfigTag>()('Config', {
+  effect: (options: ConfigOptions<Record<string, unknown>>) => makeConfig(options),
+}) {}
 
 /**
- * 为特定配置类型创建类型安全的 Config Tag
- *
- * @template T - 配置类型
- * @returns 特定配置类型的 Context Tag
- */
-export const createConfigTag = <T extends Record<string, unknown>>() =>
-  Context.GenericTag<Config<T, FileSystemInterface | PathInterface | ScopeInterface>>('Config')
-
-/**
- * 创建配置服务的 Layer
+ * 创建配置服务的 Layer（不含文件系统依赖）
  *
  * 此 Layer 提供配置服务但不包含 FileSystem 和 Path 依赖。
  * 使用时需要手动提供这些依赖。
  *
  * @template T - 配置类型
- * @param options - 配置选项
+ * @param options - 配置选项（必须包含 storage）
  * @returns 返回配置服务的 Layer
  */
 export const ConfigLive = <T extends Record<string, unknown>>(
   options: ConfigOptions<T>,
-): Layer.Layer<Config<T>, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
-  Layer.effect(createConfigTag<T>() as any, makeConfig(options))
+): Layer.Layer<ConfigTag, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
+  ConfigTag.Default(options as unknown as ConfigOptions<Record<string, unknown>>)
 
 /**
  * 创建完整的配置服务 Layer（包含依赖）
@@ -680,10 +617,10 @@ export const ConfigLive = <T extends Record<string, unknown>>(
  * 可以直接使用，无需额外依赖。
  *
  * @template T - 配置类型
- * @param options - 配置选项
+ * @param options - 配置选项（必须包含 storage）
  * @returns 返回包含所有依赖的配置服务 Layer
  */
 export const ConfigLayer = <T extends Record<string, unknown>>(
   options: ConfigOptions<T>,
-): Layer.Layer<Config<T>, ConfigError, ScopeInterface> =>
-  Layer.provide(ConfigLive(options), Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))
+): Layer.Layer<ConfigTag, ConfigError, ScopeInterface> =>
+  ConfigLive(options).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))

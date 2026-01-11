@@ -1,0 +1,50 @@
+# Source files - keep src/*.ts for published package
+test/
+*.test.ts
+*.test-d.ts
+
+# Documentation
+AGENTS.md
+PERSISTENCE.md
+docs/
+thoughts/
+
+# Development files
+.gitignore
+.gitattributes
+.editorconfig
+.npmrc
+lefthook.yml
+.prettierignore
+
+# Config files
+tsconfig.json
+bunfig.toml
+prettier.config.mjs
+oxlint.config.json
+
+# Lock files
+bun.lock
+package-lock.json
+
+# Build artifacts
+out/
+*.tsbuildinfo
+
+# Test files
+test/
+*.test.ts
+coverage/
+
+# Logs and caches
+logs/
+*.log
+.cache/
+.bun-cache/
+.eslintcache
+.tsbuildinfo
+
+# IDE
+.idea/
+.vscode/
+.DS_Store

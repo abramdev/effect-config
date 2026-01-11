@@ -91,9 +91,6 @@ interface ConfigOptions<T> {
   // File extension (default: "json")
   fileExtension?: string
 
-  // Dot notation access control (has no effect in flat structure, dot is always treated as a regular character)
-  accessPropertiesByDotNotation?: boolean
-
   // Watch file changes (default: false)
   watch?: boolean
 }

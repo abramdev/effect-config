@@ -2,8 +2,7 @@ import { describe, it, expect } from 'bun:test'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
-import { MemoryStorage } from '../src/storage/MemoryStorage'
-import type { ConfigOptions } from '../src/types'
+import { MemoryStorage } from '../../src/storage/MemoryStorage'
 
 describe('MemoryStorage', () => {
   it('should load with defaults when initial config is empty', async () => {

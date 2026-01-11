@@ -1,8 +1,11 @@
-import type { ConfigOptions, ConfigError, Storage } from '../types'
+import type { ConfigOptions, Storage } from '../types'
+import type { ConfigError } from '../errors'
 
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
+import * as Layer from 'effect/Layer'
+import { StorageTag } from '../types'
 
 /**
  * 内存存储实现
@@ -40,7 +43,7 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
   readonly load = (
     defaults: T,
     schema?: Schema.Schema<T>,
-    options?: ConfigOptions<T>,
+    _options?: ConfigOptions<T>,
   ): Effect.Effect<T, ConfigError> => {
     const internalConfig = this.internalConfig
 
@@ -81,3 +84,27 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
     return Stream.empty
   }
 }
+
+/**
+ * 内存存储服务的 Layer
+ *
+ * @template T - 配置类型
+ * @param initialConfig - 初始配置值（可选）
+ * @returns 存储服务的 Layer
+ */
+export const MemoryStorageLive = <T extends Record<string, unknown>>(
+  initialConfig?: T,
+): Layer.Layer<StorageTag, never, never> =>
+  Layer.effect(
+    StorageTag,
+    Effect.sync(() => {
+      // 复用单一内存存储实例，避免状态丢失。
+      const storage = new MemoryStorage(initialConfig)
+      return {
+        _tag: 'Storage' as const,
+        load: (defaults, schema, options) => storage.load(defaults, schema, options),
+        save: (config, options) => storage.save(config, options),
+        watch: () => storage.watch(),
+      }
+    }),
+  )
