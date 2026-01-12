@@ -379,18 +379,19 @@ const config =
 使用可插拔的存储后端进行灵活的配置持久化:
 
 ```typescript
-import { StorageTag } from 'electron-effect-config'
+import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'electron-effect-config'
 import * as Layer from 'effect/Layer'
 import * as Effect from 'effect/Effect'
 
 // 使用文件系统存储
-const fileStorageLayer = StorageTag.FileSystem({
+const fileStorageLayer = FileSystemStorageLive({
   configName: 'app',
   projectName: 'myapp',
+  storage: undefined as any, // 将由 Layer 提供
 })
 
 // 使用内存存储(用于测试)
-const memoryStorageLayer = StorageTag.Memory({
+const memoryStorageLayer = MemoryStorageLive({
   initialConfig: { theme: 'light', language: 'en' },
 })
 

@@ -1,18 +1,15 @@
 import type * as Option from 'effect/Option'
 import type * as Scope from 'effect/Scope'
-import type * as Layer from 'effect/Layer'
 
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Stream from 'effect/Stream'
-import * as Data from 'effect/Data'
 import * as Schema from 'effect/Schema'
 import * as Redacted from 'effect/Redacted'
 
-import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSystem'
-import type { Path as PathInterface } from '@effect/platform/Path'
 import type { WatchEvent } from '@effect/platform/FileSystem'
 
-import type { ConfigError, MigrationError, ServiceNotProvidedError } from './errors'
+import type { ConfigError, MigrationError } from './errors'
 
 export interface ConfigChangeEvent<T extends Record<string, unknown>> {
   readonly key: string
@@ -23,7 +20,7 @@ export interface ConfigChangeEvent<T extends Record<string, unknown>> {
 
 export type MigrationFunction<T = unknown> = (oldData: T) => Effect.Effect<T, MigrationError>
 
-export interface ConfigOptions<T extends Record<string, unknown>> {
+export interface ConfigOptions<T extends Record<string, unknown>, R = never> {
   readonly defaults?: Readonly<T>
   readonly schema?: Schema.Schema<T>
   readonly configName?: string
@@ -55,7 +52,7 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly serialize?: (data: T) => Effect.Effect<string, never>
   readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
   readonly fsync?: boolean
-  readonly storage: Storage<T, FileSystemInterface | PathInterface | Scope.Scope>
+  readonly storage: Storage<T, R>
 }
 
 export type FlatConfigValue = string | number | boolean | null | readonly FlatConfigValue[]
@@ -70,55 +67,18 @@ export interface OnDidAnyChangeCallback<T extends Record<string, unknown>> {
 
 export type Unsubscribe = Effect.Effect<void, never, never>
 
-export class StorageTag extends Effect.Service<StorageTag>()('Storage', {
-  sync: (): Storage<any, FileSystemInterface | PathInterface | Scope.Scope> & {
-    readonly _tag: 'Storage'
-  } => ({
-    _tag: 'Storage',
-    load: (_defaults, _schema, _options) =>
-      Effect.fail(
-        Data.struct({
-          _tag: 'ServiceNotProvidedError',
-          message: 'Storage service not provided',
-          serviceName: 'Storage',
-        }) as ServiceNotProvidedError,
-      ),
-    save: (_config, _options) =>
-      Effect.fail(
-        Data.struct({
-          _tag: 'ServiceNotProvidedError',
-          message: 'Storage service not provided',
-          serviceName: 'Storage',
-        }) as ServiceNotProvidedError,
-      ),
-    watch: () =>
-      Stream.fail(
-        Data.struct({
-          _tag: 'ServiceNotProvidedError',
-          message: 'Storage service not provided',
-          serviceName: 'Storage',
-        }) as ServiceNotProvidedError,
-      ),
-  }),
-}) {
-  static FileSystem: <T extends Record<string, unknown>>(
-    options: ConfigOptions<T>,
-  ) => Layer.Layer<StorageTag, never, FileSystemInterface | PathInterface | Scope.Scope>
-  static Memory: <T extends Record<string, unknown>>(
-    initialConfig?: T,
-  ) => Layer.Layer<StorageTag, never, never>
-}
+export class StorageTag extends Context.Tag('Storage')<StorageTag, Storage<any, any>>() {}
 
 export interface Storage<T extends Record<string, unknown>, R = never> {
   readonly load: (
     defaults: T,
     schema?: Schema.Schema<T>,
-    options?: ConfigOptions<T>,
+    options?: ConfigOptions<T, R>,
   ) => Effect.Effect<T, ConfigError, R>
 
   readonly save: (
     config: T,
-    options?: ConfigOptions<T>,
+    options?: ConfigOptions<T, R>,
   ) => Effect.Effect<void, ConfigError | never, R>
 
   readonly watch: () => Stream.Stream<WatchEvent, ConfigError, R>

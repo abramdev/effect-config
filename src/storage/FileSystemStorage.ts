@@ -5,7 +5,6 @@ import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSys
 import type { WatchEvent } from '@effect/platform/FileSystem'
 import { Path as PathTag } from '@effect/platform/Path'
 import type { Path as PathInterface } from '@effect/platform/Path'
-import type { Scope as ScopeInterface } from 'effect/Scope'
 import {
   EncryptionFormatError,
   FileWatchError,
@@ -31,7 +30,6 @@ import { configMigrationPipeline } from '../migration'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
-import * as Scope from 'effect/Scope'
 import * as Layer from 'effect/Layer'
 
 /**
@@ -78,7 +76,7 @@ export interface FileSystemStorageConfig {
  */
 export class FileSystemStorage<T extends Record<string, unknown>> implements Storage<
   T,
-  FileSystemInterface | PathInterface | ScopeInterface
+  FileSystemInterface | PathInterface
 > {
   /** 存储配置 */
   readonly config: FileSystemStorageConfig
@@ -105,8 +103,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
   readonly load = (
     defaults: T,
     schema?: Schema.Schema<T>,
-    options?: ConfigOptions<T>,
-  ): Effect.Effect<T, ConfigError, FileSystemInterface | ScopeInterface> => {
+    options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+  ): Effect.Effect<T, ConfigError, FileSystemInterface> => {
     const configPath = this.config.configPath
 
     return Effect.gen(function* () {
@@ -185,8 +183,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
    */
   readonly save = (
     config: T,
-    options?: ConfigOptions<T>,
-  ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | Scope.Scope> => {
+    options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+  ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> => {
     const configPath = this.config.configPath
 
     return Effect.gen(function* () {
@@ -274,8 +272,8 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
  * @returns 存储服务的 Layer
  */
 export const FileSystemStorageLive = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T>,
-): Layer.Layer<StorageTag, never, FileSystemInterface | PathInterface | ScopeInterface> =>
+  options: ConfigOptions<T, FileSystemInterface | PathInterface>,
+): Layer.Layer<StorageTag, never, FileSystemInterface | PathInterface> =>
   Layer.effect(
     StorageTag,
     Effect.gen(function* () {

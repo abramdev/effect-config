@@ -484,18 +484,19 @@ const config =
 Use pluggable storage backends for flexible configuration persistence:
 
 ```typescript
-import { StorageTag } from 'electron-effect-config'
+import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'electron-effect-config'
 import * as Layer from 'effect/Layer'
 import * as Effect from 'effect/Effect'
 
 // Use file system storage
-const fileStorageLayer = StorageTag.FileSystem({
+const fileStorageLayer = FileSystemStorageLive({
   configName: 'app',
   projectName: 'myapp',
+  storage: undefined as any, // Will be provided by the layer
 })
 
 // Use in-memory storage (for testing)
-const memoryStorageLayer = StorageTag.Memory({
+const memoryStorageLayer = MemoryStorageLive({
   initialConfig: { theme: 'light', language: 'en' },
 })
 

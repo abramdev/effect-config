@@ -11,6 +11,7 @@ import type { ConfigError } from './errors'
 import { ConfigValidationError } from './errors'
 import type { Scope as ScopeInterface } from 'effect/Scope'
 
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
@@ -23,31 +24,27 @@ import type { Path as PathInterface } from '@effect/platform/Path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
-import { getConfigPath, isFlatValue, loadConfigFromFile, saveConfigToFile } from './file'
+import { isFlatValue } from './file'
 
 /**
  * 创建配置服务实例
  *
- * 此函数创建一个支持文件持久化的配置服务。
- * 配置会自动从文件加载，修改后自动保存。
+ * 此函数创建一个支持持久化的配置服务。
+ * 配置会自动从存储加载，修改后自动保存。
  *
  * @template T - 配置类型，必须是对象类型
  * @param options - 配置选项
  * @param options.defaults - 默认配置值（可选）
- * @param options.cwd - 配置文件目录（默认："~/.config/app"）
+ * @param options.storage - 存储服务实现（必需）
  * @param options.configName - 配置文件名（默认："config"）
  * @param options.fileExtension - 文件扩展名（默认："json"）
  * @param options.schema - 配置验证 Schema（可选）
  * @param options.watch - 是否监听文件变更（默认：false）
  * @returns 返回配置服务实例的 Effect
  */
-export const makeConfig = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T>,
-): Effect.Effect<
-  Config<T, FileSystemInterface | PathInterface | ScopeInterface>,
-  ConfigError,
-  FileSystemInterface | PathInterface | ScopeInterface
-> => {
+export const makeConfig = <T extends Record<string, unknown>, R>(
+  options: ConfigOptions<T, R>,
+): Effect.Effect<Config<T, R>, ConfigError, R | ScopeInterface> => {
   return Effect.gen(function* () {
     /** 合并后的配置选项，包含默认值 */
     const mergedOptions = {
@@ -55,9 +52,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
       fileExtension: 'json',
       ...options,
     }
-
-    /** 配置文件的完整路径 */
-    const configPath = yield* getConfigPath(mergedOptions as ConfigOptions<Record<string, unknown>>)
 
     /** 配置的默认值 */
     const defaults = mergedOptions.defaults ?? ({} as T)
@@ -74,8 +68,11 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /** 是否启用自动保存 */
     const autoSave = mergedOptions.autoSave ?? true
 
+    /** Storage 服务 */
+    const storage = mergedOptions.storage
+
     /** 初始配置值 */
-    const initialConfig = yield* loadConfigFromFile(configPath, defaults, schema, mergedOptions)
+    const initialConfig = yield* storage.load(defaults, schema, mergedOptions)
 
     /** 存储配置的引用 */
     const storeRef = yield* Ref.make<T>(initialConfig)
@@ -109,35 +106,26 @@ export const makeConfig = <T extends Record<string, unknown>>(
       : PubSub.bounded<ConfigChangeEvent<T>>(eventCapacity)
 
     /**
-     * 保存配置到文件
+     * 保存配置
      *
-     * 将当前配置保存到文件
+     * 将当前配置保存到存储
      *
      * @returns 保存操作的 Effect
-     * @throws PlatformError 文件操作失败时抛出
      */
-    const save = (): Effect.Effect<
-      void,
-      ConfigError,
-      FileSystemInterface | PathInterface | ScopeInterface
-    > =>
+    const save = (): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         const store = yield* Ref.get(storeRef)
-        yield* saveConfigToFile(configPath, store, mergedOptions)
+        yield* storage.save(store, mergedOptions)
       })
 
     /**
-     * 防抖保存配置到文件
-     *6
-     * 防抖保存操作以避免频繁的文件写入
+     * 防抖保存配置
+     *
+     * 防抖保存操作以避免频繁的写入
      *
      * @returns 防抖保存操作的 Effect
      */
-    const debouncedSave = (): Effect.Effect<
-      void,
-      ConfigError,
-      FileSystemInterface | PathInterface | ScopeInterface
-    > =>
+    const debouncedSave = (): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         // 取消任何现有定时器
         const currentTimer = yield* Ref.get(timerRef)
@@ -223,12 +211,11 @@ export const makeConfig = <T extends Record<string, unknown>>(
      * @param keyOrItems - 配置键或包含多个键值对的对象
      * @param value - 配置值（仅在第一个参数为字符串时使用）
      * @returns 设置操作的 Effect
-     * @throws PlatformError 文件操作失败时抛出
      */
     const set = (
       keyOrItems: string | Record<string, FlatConfigValue>,
       value?: FlatConfigValue,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
+    ): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         if (typeof keyOrItems === 'string') {
           if (value === undefined) {
@@ -306,15 +293,12 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /**
      * 删除配置项
      *
-     * 使用扁平结构删除指定键的配置，并自动保存到文件
+     * 使用扁平结构删除指定键的配置，并自动保存
      *
      * @param key - 使用扁平命名约定的配置键
      * @returns 删除操作的 Effect
-     * @throws PlatformError 文件操作失败时抛出
      */
-    const remove = (
-      key: string,
-    ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
+    const remove = (key: string): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         const oldValue = yield* Ref.get(storeRef).pipe(Effect.map((store) => store[key as keyof T]))
 
@@ -334,16 +318,11 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /**
      * 清空配置
      *
-     * 将配置重置为默认值，并自动保存到文件
+     * 将配置重置为默认值，并自动保存
      *
      * @returns 清空操作的 Effect
-     * @throws PlatformError 文件操作失败时抛出
      */
-    const clear = (): Effect.Effect<
-      void,
-      ConfigError,
-      FileSystemInterface | PathInterface | ScopeInterface
-    > =>
+    const clear = (): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         // 获取当前配置用于比较
         const currentConfig = yield* Ref.get(storeRef)
@@ -400,24 +379,17 @@ export const makeConfig = <T extends Record<string, unknown>>(
     /**
      * 重新加载配置
      *
-     * 从文件重新加载配置并更新内存中的配置值
+     * 从存储重新加载配置并更新内存中的配置值
      *
      * @returns 重新加载操作的 Effect
-     * @throws PlatformError 文件操作失败时抛出
-     * @throws ParseResult.ParseError 配置解析失败时抛出
-     * @throws ConfigValidationError 配置验证失败时抛出
      */
-    const reload = (): Effect.Effect<
-      void,
-      ConfigError,
-      FileSystemInterface | PathInterface | ScopeInterface
-    > =>
+    const reload = (): Effect.Effect<void, ConfigError, R> =>
       Effect.gen(function* () {
         // 获取当前配置用于比较
         const currentConfig = yield* Ref.get(storeRef)
 
-        // 从文件加载新配置
-        const loadedConfig = yield* loadConfigFromFile(configPath, defaults, schema, mergedOptions)
+        // 从存储加载新配置
+        const loadedConfig = yield* storage.load(defaults, schema, mergedOptions)
 
         // 比较变更
         const changes: Array<{
@@ -456,13 +428,12 @@ export const makeConfig = <T extends Record<string, unknown>>(
     if (shouldWatch) {
       // 使用受控 Fiber 绑定监听生命周期。
       yield* Effect.forkScoped(
-        mergedOptions.storage.watch().pipe(
+        storage.watch().pipe(
           Stream.runForEach((event) => {
             if (event._tag === 'Update' || event._tag === 'Create') {
               return reload().pipe(
                 Effect.catchAllCause((cause) =>
                   Effect.logError('Failed to reload config').pipe(
-                    Effect.annotateLogs('path', configPath),
                     Effect.annotateLogs('event', event._tag),
                     Effect.annotateLogs('cause', String(cause)),
                   ),
@@ -473,7 +444,6 @@ export const makeConfig = <T extends Record<string, unknown>>(
               // 文件被删除时，保持当前状态，不重新加载
               // 这样即使配置文件被意外删除，内存中的配置仍然可用
               return Effect.log('配置文件已删除，保持内存中的配置状态').pipe(
-                Effect.annotateLogs('path', configPath),
                 Effect.annotateLogs('event', 'file_deleted'),
                 Effect.annotateLogs('action', 'preserve_state'),
               )
@@ -591,29 +561,34 @@ export const makeConfig = <T extends Record<string, unknown>>(
  *
  * 用于在 Effect 上下文中获取配置服务实例。
  */
-export class ConfigTag extends Effect.Service<ConfigTag>()('Config', {
-  effect: (options: ConfigOptions<Record<string, unknown>>) => makeConfig(options),
-}) {}
+export class ConfigTag extends Context.Tag('Config')<
+  ConfigTag,
+  Config<Record<string, unknown>, unknown>
+>() {}
 
 /**
- * 创建配置服务的 Layer（不含文件系统依赖）
+ * 创建配置服务的 Layer
  *
- * 此 Layer 提供配置服务但不包含 FileSystem 和 Path 依赖。
- * 使用时需要手动提供这些依赖。
+ * 此 Layer 提供配置服务。
+ * 使用时需要手动提供存储依赖和 Scope。
  *
  * @template T - 配置类型
+ * @template R - 存储依赖类型
  * @param options - 配置选项（必须包含 storage）
  * @returns 返回配置服务的 Layer
  */
-export const ConfigLive = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T>,
-): Layer.Layer<ConfigTag, ConfigError, FileSystemInterface | PathInterface | ScopeInterface> =>
-  ConfigTag.Default(options as unknown as ConfigOptions<Record<string, unknown>>)
+export const ConfigLive = <T extends Record<string, unknown>, R>(
+  options: ConfigOptions<T, R>,
+): Layer.Layer<ConfigTag, ConfigError, R> =>
+  Layer.scoped(
+    ConfigTag,
+    makeConfig(options as unknown as ConfigOptions<Record<string, unknown>, R>),
+  )
 
 /**
- * 创建完整的配置服务 Layer（包含依赖）
+ * 创建完整的配置服务 Layer（包含所有依赖）
  *
- * 此 Layer 同时提供配置服务及其依赖（FileSystem 和 Path）。
+ * 此 Layer 同时提供配置服务及其所有依赖（FileSystem、Path 和 Scope）。
  * 可以直接使用，无需额外依赖。
  *
  * @template T - 配置类型
@@ -621,6 +596,6 @@ export const ConfigLive = <T extends Record<string, unknown>>(
  * @returns 返回包含所有依赖的配置服务 Layer
  */
 export const ConfigLayer = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T>,
+  options: ConfigOptions<T, FileSystemInterface | PathInterface>,
 ): Layer.Layer<ConfigTag, ConfigError, ScopeInterface> =>
   ConfigLive(options).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
