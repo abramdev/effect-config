@@ -5,7 +5,6 @@ import { EncryptionFormatError, FileReadError, FileWriteError } from './errors'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Either from 'effect/Either'
-import * as Scope from 'effect/Scope'
 import * as Schedule from 'effect/Schedule'
 import { FileSystem as FileSystemTag } from '@effect/platform/FileSystem'
 import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSystem'
@@ -102,7 +101,7 @@ export const writeFileAtomic = (
   path: string,
   data: string | Buffer,
   options?: WriteFileAtomicOptions,
-): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | Scope.Scope> =>
+): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
     const pathModule = yield* PathTag
@@ -159,17 +158,19 @@ export const writeFileAtomic = (
 
     // 如果需要 fsync，同步目录到磁盘
     if (fsync) {
-      yield* Effect.gen(function* () {
-        const dirHandle = yield* fs.open(dir, { flag: 'r' })
-        yield* dirHandle.sync
-      }).pipe(
-        Effect.mapError(
-          (platformError) =>
-            new FileWriteError({
-              message: `同步目录到磁盘失败: ${String(platformError)}`,
-              path: dir,
-              cause: platformError,
-            }),
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const dirHandle = yield* fs.open(dir, { flag: 'r' })
+          yield* dirHandle.sync
+        }).pipe(
+          Effect.mapError(
+            (platformError) =>
+              new FileWriteError({
+                message: `同步目录到磁盘失败: ${String(platformError)}`,
+                path: dir,
+                cause: platformError,
+              }),
+          ),
         ),
       )
     }
@@ -190,7 +191,7 @@ export const writeFileAtomicWithDedup = (
   path: string,
   data: string,
   options?: WriteFileAtomicOptions,
-): Effect.Effect<boolean, ConfigError, FileSystemInterface | PathInterface | Scope.Scope> =>
+): Effect.Effect<boolean, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const currentHash = yield* readFileHash(path)
     const newHash = computeHash(data)
@@ -240,7 +241,7 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
   defaults: T,
   schema?: Schema.Schema<T>,
   options?: ConfigOptions<T>,
-): Effect.Effect<T, ConfigError, FileSystemInterface | PathInterface | Scope.Scope> =>
+): Effect.Effect<T, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
 
@@ -345,7 +346,7 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
   configPath: string,
   config: T,
   options?: ConfigOptions<T>,
-): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface | Scope.Scope> =>
+): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
 
