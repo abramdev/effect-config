@@ -9,6 +9,7 @@ This document provides essential guidance for AI agents working on this reposito
 ## Essential Commands
 
 ### Development
+
 ```bash
 bun run dev              # Watch mode
 bun test                # Run all tests
@@ -16,6 +17,7 @@ bun test --coverage     # With coverage
 ```
 
 ### Single Test
+
 ```bash
 bun test test/ConfigService.test.ts           # Specific file
 bun test --test-name-pattern "should create"  # By pattern
@@ -23,6 +25,7 @@ bun test path/to/test-file.test.ts         # Direct path
 ```
 
 ### Code Quality
+
 ```bash
 bun run lint           # Lint check
 bun run lint:fix       # Auto-fix
@@ -33,6 +36,7 @@ bun run build:types    # Generate types
 ```
 
 ### Pre-Publish
+
 ```bash
 bun run prepublishOnly
 ```
@@ -44,6 +48,7 @@ bun run prepublishOnly
 TypeScript configuration management library built on **Effect.js** functional programming framework.
 
 **Key Paradigms:**
+
 - Functional programming with Effect.js
 - Type-first development with strict TypeScript
 - Immutable operations
@@ -105,6 +110,7 @@ Comments MUST be in English. Use // TODO, // FIXME, // NOTE annotations.
 ## Toolchain Configuration
 
 ### TypeScript
+
 - Strict mode enabled (`strict: true`)
 - Target: ES2022
 - Module: ESNext
@@ -112,16 +118,19 @@ Comments MUST be in English. Use // TODO, // FIXME, // NOTE annotations.
 - Use `unknown` instead of `any` for dynamic values
 
 ### Linting (oxlint)
+
 - Run before committing: `bun run lint`
 - Auto-fix available: `bun run lint:fix`
 - No warnings allowed in production code
 
 ### Formatting (Prettier)
+
 - Run before committing: `bun run fmt`
 - Use @prettier/plugin-oxc for faster parsing
 - Config in `prettier.config.mjs`
 
 ### Testing (Bun)
+
 - Use `bun test` runner
 - Test files must end with `.test.ts`
 
@@ -130,6 +139,7 @@ Comments MUST be in English. Use // TODO, // FIXME, // NOTE annotations.
 ## When to Ask for Clarification
 
 Before making significant changes, verify:
+
 - The change aligns with Effect.js functional programming paradigm
 - Error handling uses Effect's type system, not try/catch
 - Types are properly defined and constrained
@@ -141,6 +151,7 @@ Before making significant changes, verify:
 ## Pre-Commit Checklist
 
 Before committing code, ensure:
+
 - [ ] `bun run lint` passes (0 errors)
 - [ ] `bun run typecheck` passes
 - [ ] `bun run fmt` has been run

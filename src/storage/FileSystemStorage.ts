@@ -103,7 +103,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
   readonly load = (
     defaults: T,
     schema?: Schema.Schema<T>,
-    options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+    options?: ConfigOptions<T>,
   ): Effect.Effect<T, ConfigError, FileSystemInterface> => {
     const configPath = this.config.configPath
 
@@ -183,7 +183,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
    */
   readonly save = (
     config: T,
-    options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+    options?: ConfigOptions<T>,
   ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> => {
     const configPath = this.config.configPath
 
@@ -272,7 +272,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
  * @returns 存储服务的 Layer
  */
 export const FileSystemStorageLive = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T, FileSystemInterface | PathInterface>,
+  options: ConfigOptions<T>,
 ): Layer.Layer<StorageTag, never, FileSystemInterface | PathInterface> =>
   Layer.effect(
     StorageTag,

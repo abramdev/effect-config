@@ -34,7 +34,7 @@ bun add electron-effect-config
 ```typescript
 export {
   // Core functions
-  makeConfig,
+  makeConfigService,
   ConfigTag,
   ConfigLive,
   ConfigLayer,
@@ -142,9 +142,9 @@ bun run dev
 Create a config service using default config path (`~/.config/config.json`):
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
-const config = yield * makeConfig({})
+const config = yield * makeConfigService({})
 
 yield * config.set('theme', 'dark')
 ```
@@ -154,11 +154,11 @@ yield * config.set('theme', 'dark')
 Use a custom config file path:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     path: '~/.config/myapp/config.json',
   })
 
@@ -170,11 +170,11 @@ yield * config.set('theme', 'dark')
 Provide default values for config:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     defaults: {
       theme: 'light',
       language: 'zh-CN',
@@ -190,11 +190,11 @@ const theme = yield * config.get('theme')
 Enable file watching (Create/Update/Remove events) and auto-save with debounce:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     watch: true,
     debounceMs: 1000, // 1 second debounce
     autoSave: true,
@@ -209,11 +209,11 @@ yield * config.set('name', 'myapp')
 Encrypt config file using AES-256-GCM:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     encryptionKey: 'my-secret-key-123456', // Or Uint8Array of 32 bytes
   })
 
@@ -225,7 +225,7 @@ yield * config.set('apiKey', 'secret-api-key')
 Encrypt only specific fields using Schema annotations:
 
 ```typescript
-import { makeConfig, SENSITIVE_FIELD } from 'electron-effect-config'
+import { makeConfigService, SENSITIVE_FIELD } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
 
 const AppSchema = Schema.Struct({
@@ -247,7 +247,7 @@ const AppSchema = Schema.Struct({
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     schema: AppSchema,
     encryptionKey: 'my-secret-key-123456',
   })
@@ -302,7 +302,7 @@ yield * config.set('apiKey', 'secret-api-key')
 Use type-safe config migrations with Schema validation:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 import { runMigrationsTyped, type MigrationMap } from 'electron-effect-config'
@@ -403,7 +403,7 @@ console.log(newConfig.language) // ✅ Works
 Validate config structure using Effect Schema:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
 
 const AppSchema = Schema.Struct({
@@ -414,7 +414,7 @@ const AppSchema = Schema.Struct({
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     schema: AppSchema,
   })
 
@@ -427,11 +427,11 @@ yield * config.set('name', 'test')
 Enable automatic reloading when file changes externally (Create/Update/Remove events):
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     watch: true,
   })
 
@@ -443,11 +443,11 @@ const config =
 Configure event queue capacity and strategy for high-frequency config changes:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     eventQueueCapacity: 2000, // Increased capacity for high-frequency changes
     useSlidingEvents: true, // Use sliding strategy to drop old events when full
     debounceMs: 500, // Debounce save to reduce I/O
@@ -464,12 +464,12 @@ const config =
 Provide custom serialize/deserialize functions for non-JSON formats:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 import * as Effect from 'effect/Effect'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     serialize: (data) => Effect.succeed(JSON.stringify(data, null, 2)), // Pretty-print JSON
     deserialize: (data) =>
       Effect.try({
@@ -492,7 +492,6 @@ import * as Effect from 'effect/Effect'
 const fileStorageLayer = FileSystemStorageLive({
   configName: 'app',
   projectName: 'myapp',
-  storage: undefined as any, // Will be provided by the layer
 })
 
 // Use in-memory storage (for testing)
@@ -517,11 +516,13 @@ Use with Electron's app.getPath for config directory:
 ```typescript
 import { app } from 'electron'
 import * as Effect from 'effect/Effect'
-import { ConfigLayer, ConfigTag } from 'electron-effect-config'
+import { ConfigLayer, ConfigTag, FileSystemStorageLive } from 'electron-effect-config'
 
-const configLayer = ConfigLayer({
-  path: app.getPath('userData'),
+const storageLayer = FileSystemStorageLive({
+  cwd: app.getPath('userData'),
 })
+
+const configLayer = ConfigLayer({}, storageLayer)
 
 const program = Effect.gen(function* () {
   const config = yield* ConfigTag
@@ -536,43 +537,45 @@ Effect.runPromise(program.pipe(Effect.provide(configLayer)))
 Use custom storage implementation (FileSystemStorage or MemoryStorage):
 
 ```typescript
-import { makeConfig, FileSystemStorage, MemoryStorage } from 'electron-effect-config'
+import {
+  makeConfigService,
+  FileSystemStorage,
+  MemoryStorage,
+  StorageTag,
+} from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 
-const fs = yield * FileSystem.FileSystem
-const path = yield * Path.Path
+const storageLayer = Layer.succeed(
+  StorageTag,
+  new FileSystemStorage<AppConfig>({
+    configPath: '/path/to/config.json',
+  }),
+)
 
-const storage = new FileSystemStorage<AppConfig>({
-  configPath: '/path/to/config.json',
-  fs,
-  path,
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService<AppConfig>({})
+  return config
 })
 
-const config =
-  yield *
-  makeConfig({
-    storage,
-  })
+Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
 
 // Or use in-memory storage
-const memoryStorage = new MemoryStorage<AppConfig>()
+const memoryStorageLayer = Layer.succeed(StorageTag, new MemoryStorage<AppConfig>())
 
-const config2 =
-  yield *
-  makeConfig({
-    storage: memoryStorage,
-  })
+Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
 ```
 
 ## API
 
-### makeConfig
+### makeConfigService
 
 Create a config service instance.
 
 ```typescript
-makeConfig<T extends Record<string, unknown>>(
+makeConfigService<T extends Record<string, unknown>>(
   options?: ConfigOptions<T>,
-): Effect.Effect<Config<T>, ConfigError, FileSystem | Path | Scope>
+): Effect.Effect<Config<T>, ConfigError, StorageTag | Scope>
 ```
 
 **Parameters:**
@@ -606,7 +609,7 @@ Effect that succeeds with a `Config<T>` instance
 ```typescript
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     defaults: {
       name: 'default',
       count: 0,
@@ -1016,7 +1019,7 @@ src/
 
 ## Notes
 
-1. **Dependency Requirements**: When using `makeConfig`, you need to provide `FileSystem`, `Path`, and `Scope` layers from `@effect/platform-node` and `@effect/schema`
+1. **Dependency Requirements**: When using `makeConfigService`, provide `StorageTag` and `Scope`; if you use `FileSystemStorageLive`, also provide `FileSystem` and `Path`
 2. **Default Path**: Config is stored in `~/.config/config.json` by default
 3. **File Watching**: Requires `watch: true` in options to enable. Handles Create/Update/Remove events with automatic config reloading
 4. **Atomic Writes**: Config files use atomic writes (temp file + rename) to prevent corruption on process crashes

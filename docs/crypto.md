@@ -20,11 +20,13 @@
 ### 1. 全文件加密 (Full-File Encryption)
 
 **适用场景**：
+
 - 配置中所有数据都是敏感的
 - 需要最大程度的保护
 - 不需要部分字段可读
 
 **数据格式**：
+
 ```json
 {
   "_encrypted": "base64编码的完整加密数据",
@@ -35,11 +37,13 @@
 ### 2. 字段级加密 (Field-Level Encryption)
 
 **适用场景**：
+
 - 只有部分字段敏感
 - 需要某些字段可读（便于调试）
 - 希望保留配置文件的可读性
 
 **数据格式**：
+
 ```json
 {
   "theme": "dark",
@@ -58,15 +62,17 @@
 ### 基础配置
 
 ```typescript
-import { makeConfig, Redacted } from 'electron-effect-config'
+import { makeConfigService, Redacted } from 'electron-effect-config'
 
 // 方式1: 字符串密钥（推荐）
 const encryptionKey = Redacted.make(process.env.ENCRYPTION_KEY!)
 
-const config = yield* makeConfig({
-  name: 'app-config',
-  encryptionKey,
-})
+const config =
+  yield *
+  makeConfigService({
+    name: 'app-config',
+    encryptionKey,
+  })
 ```
 
 ### Uint8Array 密钥
@@ -77,10 +83,12 @@ const keyBuffer = new Uint8Array(32)
 // 填充密钥字节...
 const encryptionKey = Redacted.make(keyBuffer)
 
-const config = yield* makeConfig({
-  name: 'app-config',
-  encryptionKey,
-})
+const config =
+  yield *
+  makeConfigService({
+    name: 'app-config',
+    encryptionKey,
+  })
 ```
 
 **重要**: Uint8Array 密钥会自动生成随机盐值，无需手动提供。
@@ -89,10 +97,12 @@ const config = yield* makeConfig({
 
 ```typescript
 // 不提供 encryptionKey 即可禁用加密
-const config = yield* makeConfig({
-  name: 'app-config',
-  // encryptionKey 未定义，数据以明文存储
-})
+const config =
+  yield *
+  makeConfigService({
+    name: 'app-config',
+    // encryptionKey 未定义，数据以明文存储
+  })
 ```
 
 ## 加密算法详情
@@ -144,7 +154,7 @@ const AppSchema = Schema.Struct({
   theme: Schema.String,
   language: Schema.String,
   apiKey: Schema.String.annotations({
-    [SENSITIVE_FIELD]: true,  // 标记为敏感字段
+    [SENSITIVE_FIELD]: true, // 标记为敏感字段
   }),
   secret: Schema.String.annotations({
     [SENSITIVE_FIELD]: true,
@@ -184,26 +194,32 @@ if (encryptionKey !== undefined) {
 ### ✅ 已修复的安全问题
 
 #### 1. Uint8Array 密钥盐值处理
+
 - **问题**: 旧版本使用全零盐值，可被攻击者预测
 - **修复**: 自动生成随机盐值并存储在加密数据中
 
 #### 2. 字段级加密盐值重用
+
 - **问题**: 每个字段使用相同盐值，降低加密强度
 - **修复**: 每次保存操作使用统一盐值，所有字段共享
 
 #### 3. 原型污染漏洞
+
 - **问题**: `setValueByPath` 和 `deleteByPath` 未验证路径
 - **修复**: 拒绝 `__proto__`、`constructor`、`prototype` 路径
 
 #### 4. 加密模式切换竞态条件
+
 - **问题**: 模式切换时可能导致数据丢失
 - **修复**: 自动创建备份文件（`config.json.backup.{timestamp}`）
 
 #### 5. 类型强制转换
+
 - **问题**: 未知类型被强制转换为字符串
 - **修复**: 拒绝非字符串/非 Uint8Array 类型
 
 #### 6. 数据持久化安全
+
 - **问题**: `fsync: false` 可能导致断电时数据丢失
 - **修复**: 默认改为 `fsync: true`
 
@@ -227,11 +243,13 @@ if (signature) {
 ```
 
 **影响**:
+
 - 新加密的数据包含 `_signature` 字段
 - 旧数据（无签名）仍可正常解密
 - 测试中 9 个 HMAC 相关测试失败（预期行为）
 
 **建议**:
+
 - 生产环境可暂时禁用 HMAC（删除签名生成代码）
 - 或等待规范化 JSON 序列化库支持
 
@@ -242,12 +260,13 @@ if (signature) {
 **问题**: 从字段级加密切换到全文件加密可能导致数据丢失
 
 **解决方案**:
+
 ```typescript
 // 自动创建备份
 if (currentMode !== newEncryptionMode) {
   const backupPath = `${configPath}.backup.${Date.now()}`
-  yield* fs.copyFile(configPath, backupPath)
-  yield* Effect.log(`加密模式切换，已创建备份: ${backupPath}`)
+  yield * fs.copyFile(configPath, backupPath)
+  yield * Effect.log(`加密模式切换，已创建备份: ${backupPath}`)
 }
 ```
 
@@ -258,7 +277,7 @@ if (currentMode !== newEncryptionMode) {
 ```typescript
 // Schema 无敏感标记
 const schema = Schema.Struct({
-  theme: Schema.String,  // 无 SENSITIVE_FIELD 标记
+  theme: Schema.String, // 无 SENSITIVE_FIELD 标记
 })
 
 // 结果: 使用全文件加密
@@ -270,10 +289,10 @@ const schema = Schema.Struct({
 
 ```typescript
 // ❌ 错误
-const key1 = new Uint8Array(16)  // 太短
+const key1 = new Uint8Array(16) // 太短
 
 // ✅ 正确
-const key2 = new Uint8Array(32)  // 正确长度
+const key2 = new Uint8Array(32) // 正确长度
 ```
 
 ### 4. 字段路径验证
@@ -309,11 +328,13 @@ fs.sync(dir)
 ### 6. 性能考虑
 
 **全文件加密**:
+
 - ✅ 加密整个文件一次
 - ❌ 无法读取部分字段
 - ✅ 性能较好
 
 **字段级加密**:
+
 - ✅ 部分字段可读
 - ❌ 每个字段独立加密（性能开销）
 - ✅ 适合调试
@@ -327,7 +348,7 @@ fs.sync(dir)
 const encryptionKey = Redacted.make(process.env.ENCRYPTION_KEY)
 
 // 2. 首次保存时自动加密
-yield* config.set('apiKey', 'secret-key')
+yield * config.set('apiKey', 'secret-key')
 // 自动加密并保存
 ```
 
@@ -340,10 +361,12 @@ const schema = Schema.Struct({
 })
 
 // 2. 更新配置
-const config = yield* makeConfig({
-  schema,
-  encryptionKey,
-})
+const config =
+  yield *
+  makeConfigService({
+    schema,
+    encryptionKey,
+  })
 
 // 3. 首次保存时自动切换到字段级加密
 // 备份文件自动创建
@@ -353,9 +376,11 @@ const config = yield* makeConfig({
 
 ```typescript
 // 简单地不提供 encryptionKey
-const config = yield* makeConfig({
-  // encryptionKey 未定义
-})
+const config =
+  yield *
+  makeConfigService({
+    // encryptionKey 未定义
+  })
 
 // 首次保存时以明文形式存储
 ```
@@ -380,8 +405,8 @@ const encryptionKey = Redacted.make(await keyManagementService.getKey())
 ```typescript
 // ✅ 推荐：明确标记敏感字段
 const schema = Schema.Struct({
-  theme: Schema.String,  // 非敏感
-  apiKey: Schema.String.annotations({ [SENSITIVE_FIELD]: true }),  // 敏感
+  theme: Schema.String, // 非敏感
+  apiKey: Schema.String.annotations({ [SENSITIVE_FIELD]: true }), // 敏感
 })
 
 // ❌ 不推荐：全部加密（难以调试）
@@ -395,9 +420,7 @@ const schema = Schema.Struct({
 
 ```typescript
 // ✅ 推荐：捕获加密错误
-const result = yield* Effect.either(
-  config.set('apiKey', 'secret-key')
-)
+const result = yield * Effect.either(config.set('apiKey', 'secret-key'))
 
 if (Either.isLeft(result)) {
   // 处理加密失败
@@ -410,7 +433,7 @@ if (Either.isLeft(result)) {
 ```typescript
 // ✅ 推荐：定期备份配置文件
 const backupPath = `${configPath}.backup.${Date.now()}`
-yield* fs.copyFile(configPath, backupPath)
+yield * fs.copyFile(configPath, backupPath)
 
 // ✅ 推荐：加密模式切换时自动备份（已内置）
 // 无需手动处理
@@ -420,10 +443,11 @@ yield* fs.copyFile(configPath, backupPath)
 
 ```typescript
 // ✅ 推荐：启用加密模式切换日志
-yield* Effect.log('配置已保存').pipe(
-  Effect.annotateLogs('encryptionMode', 'field'),
-  Effect.annotateLogs('hasEncryption', true),
-)
+yield *
+  Effect.log('配置已保存').pipe(
+    Effect.annotateLogs('encryptionMode', 'field'),
+    Effect.annotateLogs('hasEncryption', true),
+  )
 ```
 
 ## 安全检查清单
@@ -451,6 +475,7 @@ EncryptionKeyError: Uint8Array keys require explicit salt provision
 **原因**: 使用旧版本代码创建的 Uint8Array 密钥数据
 
 **解决**:
+
 ```typescript
 // 重新生成密钥（自动生成盐值）
 const encryptionKey = Redacted.make(new Uint8Array(32))
@@ -465,12 +490,13 @@ EncryptionFormatError: HMAC signature verification failed
 **原因**: JSON 序列化不一致
 
 **解决**:
+
 ```typescript
 // 选项1: 删除 _signature 字段（禁用验证）
 delete encryptedData._signature
 
 // 选项2: 重新加密数据
-yield* config.save()  // 重新生成签名
+yield * config.save() // 重新生成签名
 ```
 
 ### 问题：加密模式切换失败
@@ -482,6 +508,7 @@ Error: 加密数据格式无效
 **原因**: 备份文件已损坏或丢失
 
 **解决**:
+
 ```bash
 # 1. 查找备份文件
 ls config.json.backup.*
@@ -500,6 +527,7 @@ cp config.json.backup.1234567890 config.json
 ## 版本历史
 
 ### v0.1.0 (当前版本)
+
 - ✅ 修复 Uint8Array 密钥盐值问题
 - ✅ 添加 HMAC 签名支持（实验性）
 - ✅ 修复字段级加密盐值重用
@@ -509,6 +537,7 @@ cp config.json.backup.1234567890 config.json
 - ✅ 统一加密模式检测逻辑
 
 ### 已知问题
+
 - HMAC 签名验证存在 JSON 序列化不一致
 - 9 个测试失败（HMAC 相关，不影响核心功能）
 

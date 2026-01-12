@@ -34,7 +34,7 @@ bun add electron-effect-config
 ```typescript
 export {
   // 核心函数
-  makeConfig,
+  makeConfigService,
   ConfigTag,
   ConfigLive,
   ConfigLayer,
@@ -138,9 +138,9 @@ bun run dev
 使用默认配置路径(`~/.config/config.json`)创建配置服务:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
-const config = yield * makeConfig({})
+const config = yield * makeConfigService({})
 
 yield * config.set('theme', 'dark')
 ```
@@ -150,11 +150,11 @@ yield * config.set('theme', 'dark')
 使用自定义配置文件路径:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     path: '~/.config/myapp/config.json',
   })
 
@@ -166,11 +166,11 @@ yield * config.set('theme', 'dark')
 为配置提供默认值:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     defaults: {
       theme: 'light',
       language: 'zh-CN',
@@ -186,11 +186,11 @@ const theme = yield * config.get('theme')
 启用文件监听(创建/更新/删除事件)和防抖自动保存:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     watch: true,
     debounceMs: 1000, // 1 秒防抖
     autoSave: true,
@@ -205,11 +205,11 @@ yield * config.set('name', 'myapp')
 使用 AES-256-GCM 加密配置文件:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     encryptionKey: 'my-secret-key-123456', // 或 32 字节的 Uint8Array
   })
 
@@ -221,7 +221,7 @@ yield * config.set('apiKey', 'secret-api-key')
 使用 Schema 注释仅加密特定字段:
 
 ```typescript
-import { makeConfig, SENSITIVE_FIELD } from 'electron-effect-config'
+import { makeConfigService, SENSITIVE_FIELD } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
 
 const AppSchema = Schema.Struct({
@@ -243,7 +243,7 @@ const AppSchema = Schema.Struct({
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     schema: AppSchema,
     encryptionKey: 'my-secret-key-123456',
   })
@@ -298,7 +298,7 @@ yield * config.set('apiKey', 'secret-api-key')
 使用 Effect Schema 验证配置结构:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
 
 const AppSchema = Schema.Struct({
@@ -309,7 +309,7 @@ const AppSchema = Schema.Struct({
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     schema: AppSchema,
   })
 
@@ -322,11 +322,11 @@ yield * config.set('name', 'test')
 启用在外部文件更改时自动重新加载(创建/更新/删除事件):
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     watch: true,
   })
 
@@ -338,11 +338,11 @@ const config =
 为高频配置更改配置事件队列容量和策略:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     eventQueueCapacity: 2000, // 增加容量以应对高频更改
     useSlidingEvents: true, // 使用滑动策略,队列满时丢弃旧事件
     debounceMs: 500, // 防抖保存以减少 I/O
@@ -359,12 +359,12 @@ const config =
 为非 JSON 格式提供自定义序列化/反序列化函数:
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 import * as Effect from 'effect/Effect'
 
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     serialize: (data) => Effect.succeed(JSON.stringify(data, null, 2)), // 美化 JSON
     deserialize: (data) =>
       Effect.try({
@@ -387,7 +387,6 @@ import * as Effect from 'effect/Effect'
 const fileStorageLayer = FileSystemStorageLive({
   configName: 'app',
   projectName: 'myapp',
-  storage: undefined as any, // 将由 Layer 提供
 })
 
 // 使用内存存储(用于测试)
@@ -412,11 +411,13 @@ Effect.runPromise(program.pipe(Effect.provide(fileStorageLayer)))
 ```typescript
 import { app } from 'electron'
 import * as Effect from 'effect/Effect'
-import { ConfigLayer, ConfigTag } from 'electron-effect-config'
+import { ConfigLayer, ConfigTag, FileSystemStorageLive } from 'electron-effect-config'
 
-const configLayer = ConfigLayer({
-  path: app.getPath('userData'),
+const storageLayer = FileSystemStorageLive({
+  cwd: app.getPath('userData'),
 })
+
+const configLayer = ConfigLayer({}, storageLayer)
 
 const program = Effect.gen(function* () {
   const config = yield* ConfigTag
@@ -431,43 +432,45 @@ Effect.runPromise(program.pipe(Effect.provide(configLayer)))
 使用自定义存储实现(FileSystemStorage 或 MemoryStorage):
 
 ```typescript
-import { makeConfig, FileSystemStorage, MemoryStorage } from 'electron-effect-config'
+import {
+  makeConfigService,
+  FileSystemStorage,
+  MemoryStorage,
+  StorageTag,
+} from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 
-const fs = yield * FileSystem.FileSystem
-const path = yield * Path.Path
+const storageLayer = Layer.succeed(
+  StorageTag,
+  new FileSystemStorage<AppConfig>({
+    configPath: '/path/to/config.json',
+  }),
+)
 
-const storage = new FileSystemStorage<AppConfig>({
-  configPath: '/path/to/config.json',
-  fs,
-  path,
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService<AppConfig>({})
+  return config
 })
 
-const config =
-  yield *
-  makeConfig({
-    storage,
-  })
+Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
 
 // 或使用内存存储
-const memoryStorage = new MemoryStorage<AppConfig>()
+const memoryStorageLayer = Layer.succeed(StorageTag, new MemoryStorage<AppConfig>())
 
-const config2 =
-  yield *
-  makeConfig({
-    storage: memoryStorage,
-  })
+Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
 ```
 
 ## API
 
-### makeConfig
+### makeConfigService
 
 创建配置服务实例。
 
 ```typescript
-makeConfig<T extends Record<string, unknown>>(
+makeConfigService<T extends Record<string, unknown>>(
   options?: ConfigOptions<T>,
-): Effect.Effect<Config<T>, ConfigError, FileSystem | Path | Scope>
+): Effect.Effect<Config<T>, ConfigError, StorageTag | Scope>
 ```
 
 **参数:**
@@ -501,7 +504,7 @@ makeConfig<T extends Record<string, unknown>>(
 ```typescript
 const config =
   yield *
-  makeConfig({
+  makeConfigService({
     defaults: {
       name: 'default',
       count: 0,
@@ -850,7 +853,7 @@ src/
 
 ## 注意事项
 
-1. **依赖要求**: 使用 `makeConfig` 时,需要从 `@effect/platform-node` 和 `@effect/schema` 提供 `FileSystem`、`Path` 和 `Scope` 层
+1. **依赖要求**: 使用 `makeConfigService` 时需要提供 `StorageTag` 与 `Scope`，若使用 `FileSystemStorageLive` 还需提供 `FileSystem`、`Path` 层
 2. **默认路径**: 配置默认存储在 `~/.config/config.json`
 3. **文件监听**: 需要在选项中设置 `watch: true` 以启用。处理创建/更新/删除事件并自动重新加载配置
 4. **原子写入**: 配置文件使用原子写入(临时文件 + 重命名)以防止进程崩溃时损坏

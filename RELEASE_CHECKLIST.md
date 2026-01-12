@@ -109,10 +109,10 @@ bun add electron-effect-config
 ### 功能验证
 
 ```typescript
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService } from 'electron-effect-config'
 
 // 测试基本功能
-const config = yield * makeConfig({})
+const config = yield * makeConfigService({})
 yield * config.set('test', 'value')
 const value = yield * config.get('test')
 ```

@@ -27,6 +27,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .cache
 .tsbuildinfo
 .bun-cache
+.btca
 
 # TypeScript Language Service patch
 node_modules/typescript/lib/typescript.js.backup

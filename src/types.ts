@@ -20,7 +20,7 @@ export interface ConfigChangeEvent<T extends Record<string, unknown>> {
 
 export type MigrationFunction<T = unknown> = (oldData: T) => Effect.Effect<T, MigrationError>
 
-export interface ConfigOptions<T extends Record<string, unknown>, R = never> {
+export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly defaults?: Readonly<T>
   readonly schema?: Schema.Schema<T>
   readonly configName?: string
@@ -52,7 +52,6 @@ export interface ConfigOptions<T extends Record<string, unknown>, R = never> {
   readonly serialize?: (data: T) => Effect.Effect<string, never>
   readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
   readonly fsync?: boolean
-  readonly storage: Storage<T, R>
 }
 
 export type FlatConfigValue = string | number | boolean | null | readonly FlatConfigValue[]
@@ -73,18 +72,26 @@ export interface Storage<T extends Record<string, unknown>, R = never> {
   readonly load: (
     defaults: T,
     schema?: Schema.Schema<T>,
-    options?: ConfigOptions<T, R>,
+    options?: ConfigOptions<T>,
   ) => Effect.Effect<T, ConfigError, R>
 
   readonly save: (
     config: T,
-    options?: ConfigOptions<T, R>,
+    options?: ConfigOptions<T>,
   ) => Effect.Effect<void, ConfigError | never, R>
 
   readonly watch: () => Stream.Stream<WatchEvent, ConfigError, R>
 }
 
-export interface Config<T extends Record<string, unknown>, R = never> {
+/**
+ * 配置服务接口
+ *
+ * 定义配置服务对外暴露的能力边界。
+ *
+ * @template T - 配置类型
+ * @template R - 依赖环境类型
+ */
+export interface ConfigService<T extends Record<string, unknown>, R = never> {
   readonly get: (key: string) => Effect.Effect<Option.Option<FlatConfigValue>, never, R>
   readonly set: (
     keyOrItems: string | Record<string, FlatConfigValue>,
@@ -105,3 +112,13 @@ export interface Config<T extends Record<string, unknown>, R = never> {
   readonly onChangeStream: (key: string) => Stream.Stream<ConfigChangeEvent<T>, never, Scope.Scope>
   readonly onAnyChangeStream: () => Stream.Stream<ConfigChangeEvent<T>, never, Scope.Scope>
 }
+
+/**
+ * 配置服务类型别名
+ *
+ * 与 ConfigService 保持一致，便于平滑迁移。
+ *
+ * @template T - 配置类型
+ * @template R - 依赖环境类型
+ */
+export type Config<T extends Record<string, unknown>, R = never> = ConfigService<T, R>

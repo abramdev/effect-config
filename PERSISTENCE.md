@@ -7,7 +7,7 @@ Configuration now supports automatic persistence to JSON files. All modification
 ```typescript
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService, FileSystemStorageLive } from 'electron-effect-config'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
@@ -20,7 +20,7 @@ interface AppConfig {
 
 const program = Effect.gen(function* () {
   // Create config (automatically loads or creates config file)
-  const config = yield* makeConfig<AppConfig>({
+  const config = yield* makeConfigService<AppConfig>({
     defaults: {
       name: 'default',
       count: 0,
@@ -57,7 +57,10 @@ const program = Effect.gen(function* () {
 })
 
 // Provide necessary dependencies
-const liveLayer = Layer.merge(NodeFileSystem.layer, NodePath.layer)
+const storageLayer = FileSystemStorageLive({
+  configName: 'app',
+})
+const liveLayer = Layer.mergeAll(storageLayer, NodeFileSystem.layer, NodePath.layer)
 
 // Run program
 Effect.runPromise(program.pipe(Effect.provide(liveLayer)))
@@ -104,7 +107,7 @@ In Electron applications, you can use `app.getPath('userData')` as the config fi
 import { app } from 'electron'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { makeConfig } from 'electron-effect-config'
+import { makeConfigService, FileSystemStorageLive } from 'electron-effect-config'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
@@ -115,22 +118,23 @@ interface AppConfig {
 }
 
 const program = Effect.gen(function* () {
-  const config = yield* makeConfig<AppConfig>({
+  const config = yield* makeConfigService<AppConfig>({
     defaults: {
       windowWidth: 800,
       windowHeight: 600,
       theme: 'dark',
     },
-    // Use Electron's user data directory
-    cwd: app.getPath('userData'),
-    configName: 'settings',
   })
 
   const width = yield* config.get('windowWidth')
   console.log('Window width:', width)
 })
 
-const liveLayer = Layer.merge(NodeFileSystem.layer, NodePath.layer)
+const storageLayer = FileSystemStorageLive({
+  cwd: app.getPath('userData'),
+  configName: 'settings',
+})
+const liveLayer = Layer.mergeAll(storageLayer, NodeFileSystem.layer, NodePath.layer)
 
 Effect.runPromise(program.pipe(Effect.provide(liveLayer)))
 ```
@@ -169,7 +173,7 @@ yield * config.reload()
 
 ## Notes
 
-1. **Dependency Requirements**: When using makeConfig, you need to provide FileSystem and Path layers
+1. **Dependency Requirements**: When using makeConfigService, provide StorageTag and Scope; if using FileSystemStorageLive, also provide FileSystem and Path
 2. **Thread Safety**: Config operations are Effects, ensuring thread safety
 3. **Error Handling**: File operations may return PlatformError, it's recommended to handle these errors
 4. **Default Values**: If config file doesn't exist, values from defaults will be used to create a new file

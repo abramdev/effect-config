@@ -1,4 +1,4 @@
-export { ConfigTag, ConfigLive, ConfigLayer, makeConfig } from './service'
+export { ConfigTag, ConfigLive, ConfigLayer, makeConfigService } from './service'
 
 export { FileSystemStorageLive, MemoryStorageLive } from './storage'
 export { jsonParse, jsonSerialize, parseJsonString, parseJsonObject } from './json-utils'
@@ -52,6 +52,7 @@ export {
 } from './schema'
 export type {
   Config,
+  ConfigService,
   ConfigOptions,
   FlatConfigValue,
   OnDidChangeCallback,

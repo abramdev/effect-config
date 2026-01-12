@@ -213,7 +213,7 @@ export const writeFileAtomicWithDedup = (
  * @returns 配置文件的完整路径
  */
 export const getConfigPath = (
-  options: ConfigOptions<Record<string, unknown>, FileSystemInterface | PathInterface>,
+  options: ConfigOptions<Record<string, unknown>>,
 ): Effect.Effect<string, never, PathInterface> =>
   Effect.gen(function* () {
     const path = yield* PathTag
@@ -240,7 +240,7 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
   configPath: string,
   defaults: T,
   schema?: Schema.Schema<T>,
-  options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+  options?: ConfigOptions<T>,
 ): Effect.Effect<T, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag
@@ -345,7 +345,7 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
 export const saveConfigToFile = <T extends Record<string, unknown>>(
   configPath: string,
   config: T,
-  options?: ConfigOptions<T, FileSystemInterface | PathInterface>,
+  options?: ConfigOptions<T>,
 ): Effect.Effect<void, ConfigError, FileSystemInterface | PathInterface> =>
   Effect.gen(function* () {
     const fs = yield* FileSystemTag

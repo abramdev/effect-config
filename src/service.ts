@@ -1,29 +1,30 @@
-import type {
-  ConfigOptions,
-  Config,
-  FlatConfigValue,
-  ConfigChangeEvent,
-  OnDidChangeCallback,
-  OnDidAnyChangeCallback,
-  Unsubscribe,
-} from './types'
-import type { ConfigError } from './errors'
-import { ConfigValidationError } from './errors'
 import type { Scope as ScopeInterface } from 'effect/Scope'
 
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
+import * as PubSub from 'effect/PubSub'
 import * as Ref from 'effect/Ref'
 import * as Stream from 'effect/Stream'
-import * as Fiber from 'effect/Fiber'
-import * as PubSub from 'effect/PubSub'
-import type { FileSystem as FileSystemInterface } from '@effect/platform/FileSystem'
-import type { Path as PathInterface } from '@effect/platform/Path'
+
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
+import type {
+  ConfigChangeEvent,
+  ConfigOptions,
+  ConfigService,
+  FlatConfigValue,
+  OnDidAnyChangeCallback,
+  OnDidChangeCallback,
+  Storage,
+  Unsubscribe,
+} from './types'
+import type { ConfigError } from './errors'
+import { ConfigValidationError } from './errors'
+import { StorageTag } from './types'
 import { isFlatValue } from './file'
 
 /**
@@ -35,16 +36,15 @@ import { isFlatValue } from './file'
  * @template T - 配置类型，必须是对象类型
  * @param options - 配置选项
  * @param options.defaults - 默认配置值（可选）
- * @param options.storage - 存储服务实现（必需）
  * @param options.configName - 配置文件名（默认："config"）
  * @param options.fileExtension - 文件扩展名（默认："json"）
  * @param options.schema - 配置验证 Schema（可选）
  * @param options.watch - 是否监听文件变更（默认：false）
  * @returns 返回配置服务实例的 Effect
  */
-export const makeConfig = <T extends Record<string, unknown>, R>(
-  options: ConfigOptions<T, R>,
-): Effect.Effect<Config<T, R>, ConfigError, R | ScopeInterface> => {
+export const makeConfigService = <T extends Record<string, unknown>, R = never>(
+  options: ConfigOptions<T>,
+): Effect.Effect<ConfigService<T, R>, ConfigError, R | ScopeInterface | StorageTag> => {
   return Effect.gen(function* () {
     /** 合并后的配置选项，包含默认值 */
     const mergedOptions = {
@@ -69,7 +69,7 @@ export const makeConfig = <T extends Record<string, unknown>, R>(
     const autoSave = mergedOptions.autoSave ?? true
 
     /** Storage 服务 */
-    const storage = mergedOptions.storage
+    const storage = (yield* StorageTag) as Storage<T, R>
 
     /** 初始配置值 */
     const initialConfig = yield* storage.load(defaults, schema, mergedOptions)
@@ -563,39 +563,44 @@ export const makeConfig = <T extends Record<string, unknown>, R>(
  */
 export class ConfigTag extends Context.Tag('Config')<
   ConfigTag,
-  Config<Record<string, unknown>, unknown>
+  ConfigService<Record<string, unknown>, unknown>
 >() {}
 
 /**
  * 创建配置服务的 Layer
  *
  * 此 Layer 提供配置服务。
- * 使用时需要手动提供存储依赖和 Scope。
+ * 使用时需要手动提供 Storage 服务。
  *
  * @template T - 配置类型
- * @template R - 存储依赖类型
- * @param options - 配置选项（必须包含 storage）
+ * @template R - Storage 依赖类型
+ * @param options - 配置选项
  * @returns 返回配置服务的 Layer
  */
-export const ConfigLive = <T extends Record<string, unknown>, R>(
-  options: ConfigOptions<T, R>,
-): Layer.Layer<ConfigTag, ConfigError, R> =>
-  Layer.scoped(
-    ConfigTag,
-    makeConfig(options as unknown as ConfigOptions<Record<string, unknown>, R>),
-  )
+export const ConfigLive = <T extends Record<string, unknown>, R = never>(
+  options: ConfigOptions<T>,
+): Layer.Layer<ConfigTag, ConfigError, StorageTag | R> =>
+  Layer.scoped(ConfigTag, makeConfigService<T, R>(options))
 
 /**
  * 创建完整的配置服务 Layer（包含所有依赖）
  *
- * 此 Layer 同时提供配置服务及其所有依赖（FileSystem、Path 和 Scope）。
- * 可以直接使用，无需额外依赖。
+ * 此 Layer 提供配置服务、Storage 以及平台依赖。
  *
  * @template T - 配置类型
- * @param options - 配置选项（必须包含 storage）
+ * @template R - Storage 依赖类型
+ * @param options - 配置选项
+ * @param storageLayer - Storage 服务 Layer
  * @returns 返回包含所有依赖的配置服务 Layer
  */
-export const ConfigLayer = <T extends Record<string, unknown>>(
-  options: ConfigOptions<T, FileSystemInterface | PathInterface>,
-): Layer.Layer<ConfigTag, ConfigError, ScopeInterface> =>
-  ConfigLive(options).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
+export const ConfigLayer = <T extends Record<string, unknown>, R>(
+  options: ConfigOptions<T>,
+  storageLayer: Layer.Layer<StorageTag, never, R>,
+): Layer.Layer<ConfigTag, ConfigError, R> => {
+  /** 平台依赖 Layer */
+  const platformLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+  /** 合并后的 Storage Layer */
+  const storageLive = Layer.provide(storageLayer, platformLayer)
+
+  return Layer.provide(ConfigLive(options), storageLive)
+}
