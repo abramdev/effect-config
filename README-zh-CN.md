@@ -29,102 +29,6 @@
 bun add electron-effect-config
 ```
 
-## 导出函数
-
-```typescript
-export {
-  // 核心函数
-  makeConfigService,
-  ConfigTag,
-  ConfigLive,
-  ConfigLayer,
-
-  // 存储后端
-  FileSystemStorage,
-  FileSystemStorageLive,
-  MemoryStorage,
-  MemoryStorageLive,
-  StorageTag,
-
-  // 文件操作
-  getConfigPath,
-  loadConfigFromFile,
-  saveConfigToFile,
-  writeFileAtomic,
-  writeFileAtomicWithDedup,
-  type WriteFileAtomicOptions,
-
-  // 加密(全文件)
-  deriveKey,
-  encrypt,
-  decrypt,
-
-  // 字段级加密
-  SENSITIVE_FIELD,
-  getSensitiveFieldPaths,
-  encryptFields,
-  decryptFields,
-  type EncryptedField,
-  type EncryptedDataContainer,
-
-  // Schema 操作
-  runMigrations,
-  validateVersion,
-  DEFAULT_VERSION_FIELD,
-
-  // 验证
-  validateFlatStructure,
-  validateType,
-  validateTypes,
-  validateRequiredFields,
-
-  // Schema 辅助函数
-  addVersionField,
-  createVersionConstraintSchema,
-  mergeVersionField,
-  extractBaseSchema,
-  createVersionSchemas,
-
-  // 类型
-  Config,
-  ConfigOptions,
-  FlatConfigValue,
-  ConfigChangeEvent,
-  OnDidChangeCallback,
-  OnDidAnyChangeCallback,
-  Unsubscribe,
-  Storage,
-  MigrationFunction,
-
-  // 错误类型
-  ConfigError,
-  FileError,
-  FileNotFoundError,
-  PermissionDeniedError,
-  FileReadError,
-  FileWriteError,
-  FileWatchError,
-  ValidationError,
-  DataValidationError,
-  TypeValidationError,
-  RequiredFieldError,
-  ConfigValidationErrors,
-  ConfigValidationError,
-  SerializationError,
-  JsonParseError,
-  JsonSerializeError,
-  DeserializeError,
-  SerializeError,
-  EncryptionError,
-  EncryptionKeyError,
-  EncryptionFormatError,
-  EncryptionOperationError,
-  MigrationError,
-  MigrationParseError,
-  MigrationStepError,
-}
-```
-
 ## 开发
 
 ```bash
@@ -144,6 +48,32 @@ const config = yield * makeConfigService({})
 
 yield * config.set('theme', 'dark')
 ```
+
+`makeConfigService` 选项 (ConfigOptions):
+
+- `defaults`: 默认配置值
+- `path`: 配置文件路径(默认 `~/.config/config.json`)
+- `configName`: 配置文件名(默认 `config`)
+- `projectName`: 用于解析配置目录的项目名称
+- `projectVersion`: 迁移用的项目版本
+- `cwd`: 解析配置路径的工作目录
+- `fileExtension`: 配置文件扩展名(默认 `json`)
+- `schema`: 用于校验的 Effect Schema
+- `encryptionKey`: 加密密钥(字符串或 32 字节 `Uint8Array`)
+- `watch`: 启用文件监听
+- `debounceMs`: 自动保存防抖时间
+- `autoSave`: 启用自动保存
+- `eventQueueCapacity`: 事件队列容量
+- `useSlidingEvents`: 使用滑动队列策略
+- `configVersion`: 当前配置版本
+- `migrations`: 版本迁移映射
+- `serialize`: 自定义序列化函数
+- `deserialize`: 自定义反序列化函数
+
+`makeConfigComposerService` 选项 (ConfigComposerOptions):
+
+- `layers`: 按合并优先级排序的配置层
+- `defaultWriteLayer`: 默认写入目标层
 
 ### 自定义路径
 
@@ -198,6 +128,51 @@ const config =
 
 yield * config.set('name', 'myapp')
 // 文件将被监听所有事件,并使用 1 秒防抖自动保存
+```
+
+### 多层配置组合器(可选)
+
+组合多个配置服务并指定合并优先级与写入目标。disabled 层在读取、写入、合并、事件、保存、重载中全部失效。变更事件只返回合并结果，且 `event.config` 仅包含变动键；需要层级值时请使用 `inspect(layerName, key)`:
+
+```typescript
+import { makeConfigService, makeConfigComposerService } from 'electron-effect-config'
+
+const defaultConfig =
+  yield *
+  makeConfigService({
+    defaults: {
+      theme: 'light',
+    },
+  })
+
+const userConfig =
+  yield *
+  makeConfigService({
+    defaults: {
+      theme: 'dark',
+    },
+  })
+
+const composer = makeConfigComposerService({
+  layers: [
+    {
+      name: 'defaults',
+      policy: { readOnly: true },
+      service: defaultConfig,
+    },
+    {
+      name: 'user',
+      service: userConfig,
+    },
+  ],
+  defaultWriteLayer: 'user',
+})
+
+// 合并读取(后面的层覆盖前面的层)
+const theme = yield * composer.get('theme')
+
+// 指定写入层
+yield * composer.set('theme', 'dim', { targetLayerName: 'user' })
 ```
 
 ### 使用加密
@@ -459,6 +434,116 @@ Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
 const memoryStorageLayer = Layer.succeed(StorageTag, new MemoryStorage<AppConfig>())
 
 Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
+```
+
+## 导出函数
+
+```typescript
+export {
+  // 核心函数
+  makeConfigService,
+  ConfigTag,
+  ConfigLive,
+  ConfigLayer,
+  makeConfigComposerService,
+  ConfigComposerTag,
+  ConfigComposerLive,
+  ConfigComposerLayer,
+
+  // 存储后端
+  FileSystemStorage,
+  FileSystemStorageLive,
+  MemoryStorage,
+  MemoryStorageLive,
+  StorageTag,
+
+  // 文件操作
+  getConfigPath,
+  loadConfigFromFile,
+  saveConfigToFile,
+  writeFileAtomic,
+  writeFileAtomicWithDedup,
+  type WriteFileAtomicOptions,
+
+  // 加密(全文件)
+  deriveKey,
+  encrypt,
+  decrypt,
+
+  // 字段级加密
+  SENSITIVE_FIELD,
+  getSensitiveFieldPaths,
+  encryptFields,
+  decryptFields,
+  type EncryptedField,
+  type EncryptedDataContainer,
+
+  // Schema 操作
+  runMigrations,
+  validateVersion,
+  DEFAULT_VERSION_FIELD,
+
+  // 验证
+  validateFlatStructure,
+  validateType,
+  validateTypes,
+  validateRequiredFields,
+
+  // Schema 辅助函数
+  addVersionField,
+  createVersionConstraintSchema,
+  mergeVersionField,
+  extractBaseSchema,
+  createVersionSchemas,
+
+  // 类型
+  Config,
+  ConfigOptions,
+  ConfigLayerEntry,
+  ConfigLayerPolicy,
+  ConfigComposerChangeEvent,
+  ConfigComposerInspectResult,
+  ConfigComposerOptions,
+  ConfigComposerService,
+  ConfigComposerWriteOptions,
+  FlatConfigValue,
+  ConfigChangeEvent,
+  OnDidChangeCallback,
+  OnDidAnyChangeCallback,
+  OnDidComposerChangeCallback,
+  Unsubscribe,
+  Storage,
+  MigrationFunction,
+
+  // 错误类型
+  ConfigError,
+  FileError,
+  FileNotFoundError,
+  PermissionDeniedError,
+  FileReadError,
+  FileWriteError,
+  FileWatchError,
+  ValidationError,
+  ComposerError,
+  DataValidationError,
+  TypeValidationError,
+  RequiredFieldError,
+  ConfigValidationErrors,
+  ConfigValidationError,
+  LayerWriteDeniedError,
+  SerializationError,
+  JsonParseError,
+  JsonSerializeError,
+  DeserializeError,
+  SerializeError,
+  EncryptionError,
+  EncryptionKeyError,
+  EncryptionFormatError,
+  EncryptionOperationError,
+  MigrationError,
+  MigrationParseError,
+  MigrationStepError,
+}
 ```
 
 ## API
@@ -840,35 +925,6 @@ src/
 - **Serialization Errors**: `JsonParseError`, `JsonSerializeError`, `DeserializeError`, `SerializeError`
 - **Encryption Errors**: `EncryptionKeyError`, `EncryptionFormatError`, `EncryptionOperationError`
 - **Migration Errors**: `MigrationParseError`, `MigrationStepError`
-
-## 技术栈
-
-- **Effect**: 函数式编程框架
-- **@effect/platform-node**: Node.js 平台服务
-- **@effect/schema**: Schema 验证
-- **TypeScript**: 严格模式下的类型安全
-- **Bun**: 高性能运行时和包管理器
-- **oxlint**: 快速代码检查
-- **prettier**: 代码格式化
-
-## 注意事项
-
-1. **依赖要求**: 使用 `makeConfigService` 时需要提供 `StorageTag` 与 `Scope`，若使用 `FileSystemStorageLive` 还需提供 `FileSystem`、`Path` 层
-2. **默认路径**: 配置默认存储在 `~/.config/config.json`
-3. **文件监听**: 需要在选项中设置 `watch: true` 以启用。处理创建/更新/删除事件并自动重新加载配置
-4. **原子写入**: 配置文件使用原子写入(临时文件 + 重命名)以防止进程崩溃时损坏
-5. **事件系统**: `reload()` 和 `clear()` 方法通知所有已注册的监听器配置变更
-6. **线程安全**: 所有配置操作使用 Effect 的基于 Ref 的状态管理确保线程安全
-7. **错误处理**: 文件操作返回类型化的 `ConfigError`,使用 `Effect.catchTag` 进行特定错误处理
-8. **默认值**: 仅在配置文件不存在时应用
-9. **扁平结构**: 配置使用扁平键命名,点(`.`)被视为普通字符
-10. **Scope 管理**: Stream 操作(`onChangeStream`, `onAnyChangeStream`)需要正确的 `Scope` 管理以进行资源清理
-11. **事件队列**: 根据应用的更改频率配置 `eventQueueCapacity` 和 `useSlidingEvents`
-12. **防抖**: 使用 `debounceMs` 减少高频配置更改的文件 I/O 操作
-13. **存储后端**: 选择 `FileSystemStorage` 用于持久化或 `MemoryStorage` 用于测试
-14. **自定义序列化**: 为非 JSON 格式或美化打印提供自定义 `serialize`/`deserialize`
-15. **加密**: 字段级加密使用 Schema 注释,全文件加密使用 `encryptionKey` 选项
-16. **迁移**: 定义按版本号索引的 `migrations` 对象以进行自动配置升级
 
 ## 许可证
 

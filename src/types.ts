@@ -114,6 +114,134 @@ export interface ConfigService<T extends Record<string, unknown>, R = never> {
 }
 
 /**
+ * Config layer policy for composer.
+ */
+export interface ConfigLayerPolicy {
+  /** Whether the layer is read-only. */
+  readonly readOnly?: boolean
+  /** Whether the layer is disabled for read/write/merge/save/reload/events. */
+  readonly disabled?: boolean
+}
+
+/**
+ * Config layer definition for composer.
+ *
+ * @template T - Config shape
+ * @template R - Environment requirement
+ */
+export interface ConfigLayerEntry<T extends Record<string, unknown>, R = never> {
+  /** Layer name used for routing writes. */
+  readonly name: string
+  /** Layer policy configuration. */
+  readonly policy?: ConfigLayerPolicy
+  /** Underlying config service. */
+  readonly service: ConfigService<T, R>
+}
+
+/**
+ * Composer change event with merged values.
+ */
+export interface ConfigComposerChangeEvent {
+  /** Changed key. */
+  readonly key: string
+  /** Merged new value for the key. */
+  readonly newValue: FlatConfigValue | undefined
+  /** Merged previous value for the key. */
+  readonly oldValue: FlatConfigValue | undefined
+  /** Merged config payload containing only the changed key. */
+  readonly config: Readonly<Record<string, FlatConfigValue | undefined>>
+}
+
+/**
+ * Composer change callback with merged values.
+ */
+export interface OnDidComposerChangeCallback {
+  (event: ConfigComposerChangeEvent): void
+}
+
+/**
+ * Composer inspect result for a specific layer and key.
+ */
+export interface ConfigComposerInspectResult {
+  /** Changed key. */
+  readonly key: string
+  /** Layer name that was inspected. */
+  readonly layerName: string
+  /** Value of the key in the selected layer. */
+  readonly layerValue: Option.Option<FlatConfigValue>
+  /** Merged value across enabled layers. */
+  readonly mergedValue: Option.Option<FlatConfigValue>
+  /** Whether the layer is enabled. */
+  readonly enabled: boolean
+  /** Whether the layer is read-only. */
+  readonly readOnly: boolean
+}
+
+/**
+ * Composer write options.
+ */
+export interface ConfigComposerWriteOptions {
+  /** Target layer name for write operations. */
+  readonly targetLayerName?: string
+}
+
+/**
+ * Composer service options.
+ *
+ * @template T - Config shape
+ * @template R - Environment requirement
+ */
+export interface ConfigComposerOptions<T extends Record<string, unknown>, R = never> {
+  /** Layers ordered by merge priority (later overrides earlier). */
+  readonly layers: ReadonlyArray<ConfigLayerEntry<T, R>>
+  /** Default layer name used for writes. */
+  readonly defaultWriteLayer?: string
+}
+
+/**
+ * Composer service interface with layer-aware callbacks.
+ *
+ * @template T - Config shape
+ * @template R - Environment requirement
+ */
+export interface ConfigComposerService<T extends Record<string, unknown>, R = never> extends Omit<
+  ConfigService<T, R>,
+  'onAnyChange' | 'onChange' | 'onAnyChangeStream' | 'onChangeStream'
+> {
+  readonly set: (
+    keyOrItems: string | Record<string, FlatConfigValue>,
+    value?: FlatConfigValue,
+    options?: ConfigComposerWriteOptions,
+  ) => Effect.Effect<void, ConfigError, R>
+  readonly delete: (
+    key: string,
+    options?: ConfigComposerWriteOptions,
+  ) => Effect.Effect<void, ConfigError, R>
+  readonly clear: (options?: ConfigComposerWriteOptions) => Effect.Effect<void, ConfigError, R>
+  readonly inspect: (
+    layerName: string,
+    key: string,
+  ) => Effect.Effect<ConfigComposerInspectResult, ConfigError, R>
+  readonly onChange: {
+    (
+      key: string,
+      callback: OnDidChangeCallback<FlatConfigValue>,
+    ): Effect.Effect<Effect.Effect<void>, never, R>
+    (
+      key: string,
+      callback: OnDidComposerChangeCallback,
+    ): Effect.Effect<Effect.Effect<void>, never, R>
+  }
+  readonly onAnyChange: (
+    callback: OnDidComposerChangeCallback,
+  ) => Effect.Effect<Effect.Effect<void>, never, R>
+  readonly onChangeStream: (
+    key: string,
+  ) => Stream.Stream<ConfigComposerChangeEvent, never, Scope.Scope | R>
+  readonly onAnyChangeStream: () => Stream.Stream<ConfigComposerChangeEvent, never, Scope.Scope | R>
+}
+
+/**
  * 配置服务类型别名
  *
  * 与 ConfigService 保持一致，便于平滑迁移。

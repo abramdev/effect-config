@@ -1,4 +1,10 @@
 export { ConfigTag, ConfigLive, ConfigLayer, makeConfigService } from './service'
+export {
+  ConfigComposerTag,
+  ConfigComposerLive,
+  ConfigComposerLayer,
+  makeConfigComposerService,
+} from './composer'
 
 export { FileSystemStorageLive, MemoryStorageLive } from './storage'
 export { jsonParse, jsonSerialize, parseJsonString, parseJsonObject } from './json-utils'
@@ -54,9 +60,17 @@ export type {
   Config,
   ConfigService,
   ConfigOptions,
+  ConfigComposerChangeEvent,
+  ConfigComposerInspectResult,
+  ConfigLayerEntry,
+  ConfigLayerPolicy,
+  ConfigComposerOptions,
+  ConfigComposerService,
+  ConfigComposerWriteOptions,
   FlatConfigValue,
   OnDidChangeCallback,
   OnDidAnyChangeCallback,
+  OnDidComposerChangeCallback,
   Unsubscribe,
   Storage,
 } from './types'
@@ -70,6 +84,7 @@ export type {
   ConfigError,
   FileError,
   ValidationError,
+  ComposerError,
   SerializationError,
   EncryptionError,
   MigrationError,
@@ -85,6 +100,7 @@ export {
   RequiredFieldError,
   ConfigValidationErrors,
   ConfigValidationError,
+  LayerWriteDeniedError,
   JsonParseError,
   JsonSerializeError,
   DeserializeError,

@@ -4,129 +4,29 @@ A configuration management library based on Effect JS, providing type-safe confi
 
 ## Features
 
-- ✅ **Type Safety**: Full TypeScript type support with generic constraints
-- ✅ **Effect Pattern**: Functional programming based on Effect system
-- ✅ **Schema Validation**: Config validation using `@effect/schema`
-- ✅ **Default Values**: Support for config default values
-- ✅ **Auto Persistence**: Config modifications automatically saved to file
-- ✅ **Atomic Writes**: Safe file writes to prevent corruption on process crashes
-- ✅ **File Watching**: Support for watching file changes (Create/Update/Remove events)
-- ✅ **Event System**: Comprehensive change notification with PubSub-based event queue
-- ✅ **Stream API**: Real-time change streams with proper Scope management
-- ✅ **Event Queue**: Configurable event queue capacity with bounded/sliding strategies
-- ✅ **Debounced Save**: Debounced auto-save to reduce file I/O operations
-- ✅ **Cross-Platform**: Automatic handling of config directories across different OS
-- ✅ **Zero Config**: Works out of box, no additional configuration needed
-- ✅ **Modular Architecture**: Pluggable storage backends (FileSystem, Memory)
-- ✅ **Encryption**: Full-file and field-level encryption support with AES-256-GCM
-- ✅ **Config Migrations**: Version-based config migrations with validation
-- ✅ **Custom Serialization**: Support for custom serialize/deserialize functions
-- ✅ **State Management**: Ref-based state management for thread-safe operations
+- 🛡️ **Type Safety**: Full TypeScript type support with generic constraints
+- 🧩 **Effect Pattern**: Functional programming based on Effect system
+- 🧪 **Schema Validation**: Config validation using `@effect/schema`
+- 🧾 **Default Values**: Support for config default values
+- 💾 **Auto Persistence**: Config modifications automatically saved to file
+- 🧱 **Atomic Writes**: Safe file writes to prevent corruption on process crashes
+- 👀 **File Watching**: Support for watching file changes (Create/Update/Remove events)
+- 📣 **Event System**: Comprehensive change notification with PubSub-based event queue
+- 🌊 **Stream API**: Real-time change streams with proper Scope management
+- 📦 **Event Queue**: Configurable event queue capacity with bounded/sliding strategies
+- ⏱️ **Debounced Save**: Debounced auto-save to reduce file I/O operations
+- 🌍 **Cross-Platform**: Automatic handling of config directories across different OS
+- 🚀 **Zero Config**: Works out of box, no additional configuration needed
+- 🧱 **Modular Architecture**: Pluggable storage backends (FileSystem, Memory)
+- 🔐 **Encryption**: Full-file and field-level encryption support with AES-256-GCM
+- 🧭 **Config Migrations**: Version-based config migrations with validation
+- 🧰 **Custom Serialization**: Support for custom serialize/deserialize functions
+- 🧠 **State Management**: Ref-based state management for thread-safe operations
 
 ## Installation
 
 ```bash
 bun add electron-effect-config
-```
-
-## Exported Functions
-
-```typescript
-export {
-  // Core functions
-  makeConfigService,
-  ConfigTag,
-  ConfigLive,
-  ConfigLayer,
-
-  // Storage backends
-  FileSystemStorage,
-  FileSystemStorageLive,
-  MemoryStorage,
-  MemoryStorageLive,
-  StorageTag,
-
-  // File operations
-  getConfigPath,
-  loadConfigFromFile,
-  saveConfigToFile,
-  writeFileAtomic,
-  writeFileAtomicWithDedup,
-  type WriteFileAtomicOptions,
-
-  // Encryption (full-file)
-  deriveKey,
-  encrypt,
-  decrypt,
-
-  // Field-level encryption
-  SENSITIVE_FIELD,
-  getSensitiveFieldPaths,
-  encryptFields,
-  decryptFields,
-  type EncryptedField,
-  type EncryptedDataContainer,
-
-  // Schema operations
-  runMigrations,
-  runMigrationsTyped,
-  validateMigrationChain,
-  validateVersion,
-  DEFAULT_VERSION_FIELD,
-  type MigrationMap,
-  type VersionMigration,
-
-  // Validation
-  validateFlatStructure,
-  validateType,
-  validateTypes,
-  validateRequiredFields,
-
-  // Schema helpers
-  addVersionField,
-  createVersionConstraintSchema,
-  mergeVersionField,
-  extractBaseSchema,
-  createVersionSchemas,
-
-  // Types
-  Config,
-  ConfigOptions,
-  FlatConfigValue,
-  ConfigChangeEvent,
-  OnDidChangeCallback,
-  OnDidAnyChangeCallback,
-  Unsubscribe,
-  Storage,
-  MigrationFunction,
-
-  // Error types
-  ConfigError,
-  FileError,
-  FileNotFoundError,
-  PermissionDeniedError,
-  FileReadError,
-  FileWriteError,
-  FileWatchError,
-  ValidationError,
-  DataValidationError,
-  TypeValidationError,
-  RequiredFieldError,
-  ConfigValidationErrors,
-  ConfigValidationError,
-  SerializationError,
-  JsonParseError,
-  JsonSerializeError,
-  DeserializeError,
-  SerializeError,
-  EncryptionError,
-  EncryptionKeyError,
-  EncryptionFormatError,
-  EncryptionOperationError,
-  MigrationError,
-  MigrationParseError,
-  MigrationStepError,
-}
 ```
 
 ## Development
@@ -148,6 +48,32 @@ const config = yield * makeConfigService({})
 
 yield * config.set('theme', 'dark')
 ```
+
+`makeConfigService` options (ConfigOptions):
+
+- `defaults`: Default configuration values
+- `path`: Config file path (defaults to `~/.config/config.json`)
+- `configName`: Config file name (default `config`)
+- `projectName`: Project name for config directory resolution
+- `projectVersion`: Project version for migrations
+- `cwd`: Working directory for resolving config path
+- `fileExtension`: Config file extension (default `json`)
+- `schema`: Effect Schema for validation
+- `encryptionKey`: Encryption key (string or 32-byte `Uint8Array`)
+- `watch`: Enable file watching
+- `debounceMs`: Debounce interval for auto-save
+- `autoSave`: Enable auto-save
+- `eventQueueCapacity`: Event queue size
+- `useSlidingEvents`: Use sliding queue strategy
+- `configVersion`: Current config version
+- `migrations`: Versioned migration map
+- `serialize`: Custom serialize function
+- `deserialize`: Custom deserialize function
+
+`makeConfigComposerService` options (ConfigComposerOptions):
+
+- `layers`: Config layers ordered by merge priority
+- `defaultWriteLayer`: Default target layer for writes
 
 ### Custom Path
 
@@ -204,6 +130,51 @@ yield * config.set('name', 'myapp')
 // File will be watched for all events and changes auto-saved with 1s debounce
 ```
 
+### Config Composer (Optional Multi-Layer)
+
+Compose multiple config services with merge priority and write routing. Disabled layers are ignored for reads, writes, merges, events, save, and reload. Change events emit merged values only, and `event.config` includes only the changed key. Use `inspect(layerName, key)` when you need layer-level values.
+
+```typescript
+import { makeConfigService, makeConfigComposerService } from 'electron-effect-config'
+
+const defaultConfig =
+  yield *
+  makeConfigService({
+    defaults: {
+      theme: 'light',
+    },
+  })
+
+const userConfig =
+  yield *
+  makeConfigService({
+    defaults: {
+      theme: 'dark',
+    },
+  })
+
+const composer = makeConfigComposerService({
+  layers: [
+    {
+      name: 'defaults',
+      policy: { readOnly: true },
+      service: defaultConfig,
+    },
+    {
+      name: 'user',
+      service: userConfig,
+    },
+  ],
+  defaultWriteLayer: 'user',
+})
+
+// Merged read (later layers override earlier layers)
+const theme = yield * composer.get('theme')
+
+// Explicit write to target layer
+yield * composer.set('theme', 'dim', { targetLayerName: 'user' })
+```
+
 ### With Encryption
 
 Encrypt config file using AES-256-GCM:
@@ -234,7 +205,7 @@ const AppSchema = Schema.Struct({
   apiKey: Schema.String.annotations({
     [SENSITIVE_FIELD]: true,
     title: 'API Key',
-    description: '用于访问 API 的密钥',
+    description: 'API access key',
   }), // This field will be encrypted
   database: Schema.Struct({
     host: Schema.String,
@@ -898,108 +869,222 @@ if (result._tag === 'Left') {
 }
 ```
 
+## Exported Functions
+
+```typescript
+export {
+  // Core functions
+  makeConfigService,
+  ConfigTag,
+  ConfigLive,
+  ConfigLayer,
+  makeConfigComposerService,
+  ConfigComposerTag,
+  ConfigComposerLive,
+  ConfigComposerLayer,
+
+  // Storage backends
+  FileSystemStorage,
+  FileSystemStorageLive,
+  MemoryStorage,
+  MemoryStorageLive,
+  StorageTag,
+
+  // File operations
+  getConfigPath,
+  loadConfigFromFile,
+  saveConfigToFile,
+  writeFileAtomic,
+  writeFileAtomicWithDedup,
+  type WriteFileAtomicOptions,
+
+  // Encryption (full-file)
+  deriveKey,
+  encrypt,
+  decrypt,
+
+  // Field-level encryption
+  SENSITIVE_FIELD,
+  getSensitiveFieldPaths,
+  encryptFields,
+  decryptFields,
+  type EncryptedField,
+  type EncryptedDataContainer,
+
+  // Schema operations
+  runMigrations,
+  runMigrationsTyped,
+  validateMigrationChain,
+  validateVersion,
+  DEFAULT_VERSION_FIELD,
+  type MigrationMap,
+  type VersionMigration,
+
+  // Validation
+  validateFlatStructure,
+  validateType,
+  validateTypes,
+  validateRequiredFields,
+
+  // Schema helpers
+  addVersionField,
+  createVersionConstraintSchema,
+  mergeVersionField,
+  extractBaseSchema,
+  createVersionSchemas,
+
+  // Types
+  Config,
+  ConfigOptions,
+  ConfigLayerEntry,
+  ConfigLayerPolicy,
+  ConfigComposerChangeEvent,
+  ConfigComposerInspectResult,
+  ConfigComposerOptions,
+  ConfigComposerService,
+  ConfigComposerWriteOptions,
+  FlatConfigValue,
+  ConfigChangeEvent,
+  OnDidChangeCallback,
+  OnDidAnyChangeCallback,
+  OnDidComposerChangeCallback,
+  Unsubscribe,
+  Storage,
+  MigrationFunction,
+
+  // Error types
+  ConfigError,
+  FileError,
+  FileNotFoundError,
+  PermissionDeniedError,
+  FileReadError,
+  FileWriteError,
+  FileWatchError,
+  ValidationError,
+  ComposerError,
+  DataValidationError,
+  TypeValidationError,
+  RequiredFieldError,
+  ConfigValidationErrors,
+  ConfigValidationError,
+  LayerWriteDeniedError,
+  SerializationError,
+  JsonParseError,
+  JsonSerializeError,
+  DeserializeError,
+  SerializeError,
+  EncryptionError,
+  EncryptionKeyError,
+  EncryptionFormatError,
+  EncryptionOperationError,
+  MigrationError,
+  MigrationParseError,
+  MigrationStepError,
+}
+```
+
 ## Architecture
 
 ### Module Structure
 
 ```
 src/
-├── crypto.ts           # 加密/解密功能 (AES-256-GCM)
-├── file.ts             # 文件操作和原子写入
-├── migration.ts        # 配置迁移功能
-├── sensitive.ts        # 字段级加密和敏感字段处理
-├── validation.ts       # 配置验证逻辑
-├── schema.ts           # Schema 辅助函数
-├── errors.ts           # 类型化错误定义
-├── types.ts            # 类型定义和接口
-├── storage/            # 存储后端抽象
-│   ├── index.ts        # 存储接口定义和导出
-│   ├── FileSystemStorage.ts  # FileSystemStorage 实现
-│   └── MemoryStorage.ts     # MemoryStorage 实现
-├── service.ts          # 配置服务核心逻辑
-└── index.ts            # 公共 API 导出
+├── crypto.ts           # Encryption/decryption (AES-256-GCM)
+├── file.ts             # File operations and atomic writes
+├── migration.ts        # Config migrations
+├── sensitive.ts        # Field-level encryption and sensitive fields
+├── validation.ts       # Config validation logic
+├── schema.ts           # Schema helpers
+├── errors.ts           # Typed error definitions
+├── types.ts            # Types and interfaces
+├── storage/            # Storage backends
+│   ├── index.ts        # Storage interface exports
+│   ├── FileSystemStorage.ts  # FileSystemStorage implementation
+│   └── MemoryStorage.ts     # MemoryStorage implementation
+├── service.ts          # Config service core logic
+└── index.ts            # Public API exports
 ```
 
 ### Storage Backends
 
 **FileSystemStorage**
 
-- 文件系统持久化存储
-- 支持原子写入操作
-- 自动处理目录创建
-- 支持文件监听
-- 跨平台路径处理
+- File system persistence
+- Supports atomic writes
+- Automatically creates directories
+- Supports file watching
+- Cross-platform path handling
 
 **MemoryStorage**
 
-- 内存存储实现
-- 无 I/O 操作，高性能
-- 适用于测试和临时场景
-- 支持初始配置注入
+- In-memory storage implementation
+- No I/O, high performance
+- Suitable for tests and temporary scenarios
+- Supports initial config injection
 
 ### Core Design Patterns
 
 **Ref-Based State Management**
 
-- 使用 Effect 的 `Ref` 进行线程安全的状态管理
-- 单一数据源原则确保配置一致性
-- 原子更新操作避免竞态条件
+- Thread-safe state management with Effect `Ref`
+- Single source of truth for consistency
+- Atomic updates to avoid race conditions
 
 **PubSub Event System**
 
-- 基于 Effect `PubSub` 的事件发布/订阅模型
-- 支持 `bounded` 和 `sliding` 两种队列策略
-- 高效的事件分发机制
-- 自动清理过期事件
+- Effect `PubSub` based event publish/subscribe model
+- Supports `bounded` and `sliding` queue strategies
+- Efficient event distribution
+- Automatic cleanup of stale events
 
 **Debounced Auto-Save**
 
-- 防抖机制减少频繁文件 I/O
-- 可配置的防抖延迟
-- 使用 `Fiber` 管理定时器生命周期
-- 取消机制避免保存过时数据
+- Debouncing reduces frequent file I/O
+- Configurable debounce delay
+- Uses `Fiber` to manage timer lifecycle
+- Cancellation avoids stale writes
 
 ### Key Features
 
 **Atomic File Writes**
 
-- 使用临时文件 + 重命名模式确保写入原子性
-- 进程崩溃时不会损坏配置文件
-- 自动清理临时文件
+- Uses temp file + rename for atomic writes
+- Prevents corruption on process crash
+- Cleans up temp files automatically
 
 **Comprehensive Event System**
 
-- `reload()` 方法通知所有监听器配置已重新加载
-- `clear()` 方法通知所有监听器配置已清除
-- `onChange()` 和 `onAnyChange()` 支持所有配置变更事件
-- `onChangeStream()` 和 `onAnyChangeStream()` 提供流式 API
-- 可配置的事件队列容量和策略
+- `reload()` notifies listeners of config reload
+- `clear()` notifies listeners of config reset
+- `onChange()` and `onAnyChange()` cover all config changes
+- `onChangeStream()` and `onAnyChangeStream()` provide streaming APIs
+- Configurable event queue capacity and strategy
 
 **Enhanced File Watching**
 
-- 处理所有文件系统事件：Create（创建）、Update（更新）、Remove（删除）
-- 防抖机制避免频繁触发
-- 自动重新加载配置文件
-- 文件删除时保持内存状态
+- Handles file system events: Create, Update, Remove
+- Debounced to avoid frequent triggers
+- Automatically reloads config files
+- Preserves in-memory state on file removal
 
 **Stream Type Safety**
 
-- `onChangeStream()` 返回包含 `Scope.Scope` 依赖的 Stream
-- `onAnyChangeStream()` 返回包含 `Scope.Scope` 依赖的 Stream
-- 确保资源正确清理
-- 支持 Effect 的 Stream 组合操作
+- `onChangeStream()` returns a Stream with `Scope.Scope` dependency
+- `onAnyChangeStream()` returns a Stream with `Scope.Scope` dependency
+- Ensures proper resource cleanup
+- Supports Effect Stream composition
 
 **Pluggable Storage Layer**
 
-- 通过 `StorageTag` 支持自定义存储后端
-- 统一的存储接口抽象
-- 轻松扩展到云存储、数据库等
+- Supports custom storage backends via `StorageTag`
+- Unified storage interface abstraction
+- Easy to extend to cloud storage or databases
 
 ### Error Handling
 
 **Tagged Error Types**
 
-所有错误使用 `Data.TaggedError` 创建,支持类型安全的错误处理:
+All errors are created with `Data.TaggedError` for type-safe handling:
 
 - **File Errors**: `FileNotFoundError`, `PermissionDeniedError`, `FileReadError`, `FileWriteError`, `FileWatchError`
 - **Validation Errors**: `DataValidationError`, `TypeValidationError`, `RequiredFieldError`, `ConfigValidationErrors`
@@ -1007,19 +1092,6 @@ src/
 - **Encryption Errors**: `EncryptionKeyError`, `EncryptionFormatError`, `EncryptionOperationError`
 - **Migration Errors**: `MigrationParseError`, `MigrationStepError`
 
-## Tech Stack
-
-- **Effect**: Functional programming framework
-- **@effect/platform-node**: Node.js platform services
-- **@effect/schema**: Schema validation
-- **TypeScript**: Type safety with strict mode
-- **Bun**: High-performance runtime and package manager
-- **oxlint**: Fast code linting
-- **prettier**: Code formatting
-
-## Notes
-
-1. **Dependency Requirements**: When using `makeConfigService`, provide `StorageTag` and `Scope`; if you use `FileSystemStorageLive`, also provide `FileSystem` and `Path`
 2. **Default Path**: Config is stored in `~/.config/config.json` by default
 3. **File Watching**: Requires `watch: true` in options to enable. Handles Create/Update/Remove events with automatic config reloading
 4. **Atomic Writes**: Config files use atomic writes (temp file + rename) to prevent corruption on process crashes

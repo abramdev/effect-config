@@ -173,6 +173,17 @@ export class ServiceNotProvidedError extends Data.TaggedError('ServiceNotProvide
 }> {}
 
 // ============================================================================
+// 配置调度错误
+// ============================================================================
+
+/** 配置层写入被拒绝错误 */
+export class LayerWriteDeniedError extends Data.TaggedError('LayerWriteDeniedError')<{
+  readonly message: string
+  readonly layerName: string
+  readonly operation: 'set' | 'delete' | 'clear'
+}> {}
+
+// ============================================================================
 // 错误分类联合类型
 // ============================================================================
 
@@ -191,6 +202,9 @@ export type ValidationError =
   | RequiredFieldError
   | ConfigValidationErrors
   | ConfigValidationError
+
+/** 配置组合错误联合类型 */
+export type ComposerError = LayerWriteDeniedError
 
 /** 序列化错误联合类型 */
 export type SerializationError =
@@ -215,6 +229,7 @@ export type ConfigError =
   | ParseError
   | FileError
   | ValidationError
+  | ComposerError
   | SerializationError
   | EncryptionError
   | MigrationError
