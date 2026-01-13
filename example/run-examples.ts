@@ -73,7 +73,7 @@ const examples = {
 
 // 列出所有示例
 function listExamples() {
-  console.log('\n📚 electron-effect-config 示例列表\n')
+  console.log('\n📚 effect-config 示例列表\n')
   console.log('基础示例:\n')
   Object.entries(examples)
     .filter(([key]) => key.startsWith('basic:'))

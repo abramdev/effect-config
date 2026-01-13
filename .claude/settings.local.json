@@ -12,7 +12,9 @@
       "Bash(timeout:*)",
       "Bash(node:*)",
       "Bash(bun:*)",
-      "Bash(echo:*)"
+      "Bash(echo:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

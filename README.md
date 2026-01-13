@@ -1,10 +1,12 @@
-# electron-effect-config
+# effect-config
+
+[![npm version](https://badge.fury.io/js/effect-config.svg)](https://www.npmjs.com/package/effect-config) [![npm downloads](https://img.shields.io/npm/dm/effect-config)](https://www.npmjs.com/package/effect-config) [![License](https://img.shields.io/npm/l/effect-config)](LICENSE) [![Build Status](https://github.com/abramdev/effect-config/workflows/CI/badge.svg)](https://github.com/abramdev/effect-config/actions) [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)](https://www.typescriptlang.org/) [![Effect](https://img.shields.io/badge/Effect-3.19-7B64ED)](https://github.com/Effect-TS/effect) [![node-current](https://img.shields.io/node/v/effect-config)](https://nodejs.org/)
 
 🌐 [English](./README.md) | [中文](./README-zh-CN.md)
 
 > **⚠️ Beta Warning: This project is currently in beta and is not recommended for production use.**
 
-A configuration management library based on Effect JS, providing type-safe configuration persistence for Node.js and Electron applications.
+A configuration management library based on Effect JS, providing type-safe configuration persistence for Node.js, browsers, and edge environments.
 
 ## Features
 
@@ -30,7 +32,17 @@ A configuration management library based on Effect JS, providing type-safe confi
 ## Installation
 
 ```bash
-bun add electron-effect-config
+# npm
+npm install effect-config
+
+# yarn
+yarn add effect-config
+
+# pnpm
+pnpm add effect-config
+
+# bun
+bun add effect-config
 ```
 
 ## Usage
@@ -66,7 +78,7 @@ Basic configuration options for `makeConfigService`:
 Create a config service using default config path (`~/.config/config.json`):
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -89,7 +101,7 @@ This is perfect for:
 Enable file watching (Create/Update/Remove events) and auto-save with debounce:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -117,7 +129,7 @@ This is ideal for:
 You can also use `cwd` option to specify working directory for relative paths:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
 
@@ -145,7 +157,7 @@ This approach is useful for:
 Compose multiple config services with merge priority and write routing. Disabled layers are ignored for reads, writes, merges, events, save, and reload. Change events emit merged values only, and `event.config` includes only the changed key. Use `inspect(layerName, key)` when you need layer-level values.
 
 ```typescript
-import { makeConfigService, makeConfigComposerService } from 'electron-effect-config'
+import { makeConfigService, makeConfigComposerService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -208,7 +220,7 @@ Encrypt config file or specific fields using AES-256-GCM.
 Encrypt entire config file:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -238,7 +250,7 @@ This hybrid approach is ideal for:
 - Maintaining config file readability while securing credentials
 
 ```typescript
-import { makeConfigService, SENSITIVE_FIELD } from 'electron-effect-config'
+import { makeConfigService, SENSITIVE_FIELD } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 
@@ -323,7 +335,7 @@ The `_signature` and `_signatureSalt` fields provide HMAC-based integrity verifi
 Validate config structure using Effect Schema:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 
@@ -361,10 +373,10 @@ This is essential for:
 Use type-safe config migrations with Schema validation:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
-import { runMigrationsTyped, type MigrationMap } from 'electron-effect-config'
+import { runMigrationsTyped, type MigrationMap } from 'effect-config'
 
 // Define version-specific schemas and migrations
 const migrations: MigrationMap = {
@@ -477,7 +489,7 @@ This is critical for:
 Enable automatic reloading when file changes externally (Create/Update/Remove events):
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -503,7 +515,7 @@ Perfect for:
 Configure event queue capacity and strategy for high-frequency config changes:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -535,7 +547,7 @@ This is ideal for:
 Provide custom serialize/deserialize functions for non-JSON formats:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -572,7 +584,7 @@ Suitable for:
 Use pluggable storage backends for flexible configuration persistence:
 
 ```typescript
-import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'electron-effect-config'
+import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'effect-config'
 import * as Layer from 'effect/Layer'
 import * as Effect from 'effect/Effect'
 
@@ -607,7 +619,7 @@ import {
   FileSystemStorageLive,
   MemoryStorageLive,
   StorageTag,
-} from 'electron-effect-config'
+} from 'effect-config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
@@ -1022,6 +1034,14 @@ export {
   BrowserStorageWatchError,
 }
 ```
+
+## 💰 Sponsor
+
+[![GitHub Sponsors](https://img.shields.io/github/sponsors/abramdev)](https://github.com/sponsors/abramdev)
+
+If you find this project useful, consider [sponsoring its development](https://github.com/sponsors/abramdev).
+
+Your support helps keep this project maintained and updated. Thank you! 🙏
 
 ## License
 

@@ -65,6 +65,6 @@ Security updates will be:
 
 To receive security advisories:
 
-1. Visit [GitHub Security Advisories](https://github.com/abramdev/electron-effect-config/security/advisories)
+1. Visit [GitHub Security Advisories](https://github.com/abramdev/effect-config/security/advisories)
 2. Click "Watch" -> "Custom" -> "Security alerts"
 3. Enable email notifications

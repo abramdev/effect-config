@@ -1,7 +1,7 @@
 {
-  "name": "electron-effect-config-examples",
+  "name": "effect-config-examples",
   "version": "0.1.0",
-  "description": "Example code for electron-effect-config",
+  "description": "Example code for effect-config",
   "type": "module",
   "scripts": {
     "dev": "run-examples.ts",

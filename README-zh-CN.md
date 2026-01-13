@@ -1,10 +1,12 @@
-# electron-effect-config
+# effect-config
+
+[![npm version](https://badge.fury.io/js/effect-config.svg)](https://www.npmjs.com/package/effect-config) [![npm downloads](https://img.shields.io/npm/dm/effect-config)](https://www.npmjs.com/package/effect-config) [![License](https://img.shields.io/npm/l/effect-config)](LICENSE) [![Build Status](https://github.com/abramdev/effect-config/workflows/CI/badge.svg)](https://github.com/abramdev/effect-config/actions) [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)](https://www.typescriptlang.org/) [![Effect](https://img.shields.io/badge/Effect-3.19-7B64ED)](https://github.com/Effect-TS/effect) [![node-current](https://img.shields.io/node/v/effect-config)](https://nodejs.org/)
 
 🌐 [English](./README.md) | [中文](./README-zh-CN.md)
 
 > **⚠️ Beta 警告:本项目目前处于 beta 阶段,不建议在生产环境中使用。**
 
-基于 Effect JS 的配置管理库,为 Node.js 和 Electron 应用提供类型安全的配置持久化功能。
+基于 Effect JS 的配置管理库,为 Node.js、浏览器和边缘环境提供类型安全的配置持久化功能。
 
 ## 特性
 
@@ -30,7 +32,17 @@
 ## 安装
 
 ```bash
-bun add electron-effect-config
+# npm
+npm install effect-config
+
+# yarn
+yarn add effect-config
+
+# pnpm
+pnpm add effect-config
+
+# bun
+bun add effect-config
 ```
 
 ## 使用方法
@@ -66,7 +78,7 @@ bun add electron-effect-config
 使用默认配置路径(`~/.config/config.json`)创建配置服务:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -89,7 +101,7 @@ const program = Effect.gen(function* () {
 启用文件监听(创建/更新/删除事件)和防抖自动保存:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -117,7 +129,7 @@ const program = Effect.gen(function* () {
 你也可以使用 `cwd` 选项指定相对路径的工作目录:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
 
@@ -145,7 +157,7 @@ const program = Effect.gen(function* () {
 组合多个配置服务并指定合并优先级与写入目标。disabled 层在读取、写入、合并、事件、保存、重载中全部失效。变更事件只返回合并结果，且 `event.config` 仅包含变动键；需要层级值时请使用 `inspect(layerName, key)`:
 
 ```typescript
-import { makeConfigService, makeConfigComposerService } from 'electron-effect-config'
+import { makeConfigService, makeConfigComposerService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -208,7 +220,7 @@ const program = Effect.gen(function* () {
 使用 AES-256-GCM 加密整个配置文件:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -238,7 +250,7 @@ const program = Effect.gen(function* () {
 - 在保护凭证的同时保持配置文件可读性
 
 ```typescript
-import { makeConfigService, SENSITIVE_FIELD } from 'electron-effect-config'
+import { makeConfigService, SENSITIVE_FIELD } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 
@@ -323,7 +335,7 @@ const program = Effect.gen(function* () {
 使用 Effect Schema 验证配置结构:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 
@@ -361,10 +373,10 @@ const program = Effect.gen(function* () {
 使用类型安全的配置迁移和 Schema 验证:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
-import { runMigrationsTyped, type MigrationMap } from 'electron-effect-config'
+import { runMigrationsTyped, type MigrationMap } from 'effect-config'
 
 // 定义版本特定的 schema 和迁移函数
 const migrations: MigrationMap = {
@@ -477,7 +489,7 @@ console.log(newConfig.language) // ✅ 可行
 启用在外部文件更改时自动重新加载(创建/更新/删除事件):
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -503,7 +515,7 @@ const program = Effect.gen(function* () {
 为高频配置更改配置事件队列容量和策略:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -535,7 +547,7 @@ const program = Effect.gen(function* () {
 为非 JSON 格式提供自定义序列化/反序列化函数:
 
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 import * as Effect from 'effect/Effect'
 
 const program = Effect.gen(function* () {
@@ -572,7 +584,7 @@ const program = Effect.gen(function* () {
 使用可插拔的存储后端进行灵活的配置持久化:
 
 ```typescript
-import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'electron-effect-config'
+import { StorageTag, FileSystemStorageLive, MemoryStorageLive } from 'effect-config'
 import * as Layer from 'effect/Layer'
 import * as Effect from 'effect/Effect'
 
@@ -607,7 +619,7 @@ import {
   FileSystemStorageLive,
   MemoryStorageLive,
   StorageTag,
-} from 'electron-effect-config'
+} from 'effect-config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
@@ -1022,6 +1034,14 @@ export {
   BrowserStorageWatchError,
 }
 ```
+
+## 💰 赞助
+
+[![GitHub Sponsors](https://img.shields.io/github/sponsors/abramdev)](https://github.com/sponsors/abramdev)
+
+如果你觉得这个项目有帮助，请考虑[赞助开发](https://github.com/sponsors/abramdev)。
+
+你的支持将帮助项目持续维护和更新。谢谢！🙏
 
 ## 许可证
 

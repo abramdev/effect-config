@@ -37,7 +37,7 @@ What actually happened? Include error messages, stack traces, etc.
 
 - **OS**: [e.g., Windows 10, macOS 12, Ubuntu 20.04]
 - **Node.js version**: [e.g., 18.17.0, 20.10.0]
-- **electron-effect-config version**: [e.g., 0.1.0]
+- **effect-config version**: [e.g., 0.1.0]
 - **TypeScript version**: [e.g., 5.6.0]
 
 ## Additional Context

@@ -3,7 +3,7 @@ import { defineConfig } from 'tsdown'
 /**
  * tsdown 配置文件
  *
- * 为 electron-effect-config 提供打包配置
+ * 为 effect-config 提供打包配置
  * - 生成 ESM 和 CJS 双构建
  * - 自动生成 TypeScript 类型声明
  * - 支持 Node.js 和浏览器环境

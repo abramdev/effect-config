@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent Coding Guidelines for electron-effect-config
+Agent Coding Guidelines for effect-config
 
 This document provides essential guidance for AI agents working on this repository.
 

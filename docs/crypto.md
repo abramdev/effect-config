@@ -1,6 +1,6 @@
 # 加密配置文档
 
-本文档详细说明了 `electron-effect-config` 的加密机制、安全考虑和最佳实践。
+本文档详细说明了 `effect-config` 的加密机制、安全考虑和最佳实践。
 
 ## 目录
 
@@ -62,7 +62,7 @@
 ### 基础配置
 
 ```typescript
-import { makeConfigService, Redacted } from 'electron-effect-config'
+import { makeConfigService, Redacted } from 'effect-config'
 
 // 方式1: 字符串密钥（推荐）
 const encryptionKey = Redacted.make(process.env.ENCRYPTION_KEY!)
@@ -148,7 +148,7 @@ const signature = hmac.digest('hex')
 
 ```typescript
 import { Schema } from 'effect/schema'
-import { SENSITIVE_FIELD } from 'electron-effect-config'
+import { SENSITIVE_FIELD } from 'effect-config'
 
 const AppSchema = Schema.Struct({
   theme: Schema.String,

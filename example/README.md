@@ -1,6 +1,6 @@
-# electron-effect-config 示例
+# effect-config 示例
 
-本目录包含了 `electron-effect-config` 库的可运行示例，涵盖基础用法和高级用法。
+本目录包含了 `effect-config` 库的可运行示例，涵盖基础用法和高级用法。
 
 ## 为什么示例可以直接运行？
 
@@ -293,7 +293,7 @@ import { makeConfigService } from '../src/index.ts'
 
 而不是：
 ```typescript
-import { makeConfigService } from 'electron-effect-config'
+import { makeConfigService } from 'effect-config'
 ```
 
 ### 优势对比
@@ -301,7 +301,7 @@ import { makeConfigService } from 'electron-effect-config'
 | 方式 | 构建要求 | 修改生效 | 适用场景 |
 |------|---------|---------|---------|
 | 相对路径 `../src/index.ts` | ❌ 不需要 | ✅ 立即生效 | 开发、测试、示例 |
-| 包名 `electron-effect-config` | ✅ 需要 `npm run build` | ❌ 需要重新构建 | 生产环境、外部项目 |
+| 包名 `effect-config` | ✅ 需要 `npm run build` | ❌ 需要重新构建 | 生产环境、外部项目 |
 
 ### 说明
 

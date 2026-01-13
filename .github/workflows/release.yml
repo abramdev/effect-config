@@ -25,8 +25,8 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Build types
-        run: bun run build:types
+      - name: Build
+        run: bun run build
 
       - name: Run tests
         run: bun test
@@ -53,6 +53,6 @@ jobs:
           tag_name: ${{ github.ref }}
           release_name: ${{ github.ref }}
           body: |
-            See [CHANGELOG.md](https://github.com/abramdev/electron-effect-config/blob/main/CHANGELOG.md) for details.
+            See [CHANGELOG.md](https://github.com/abramdev/effect-config/blob/main/CHANGELOG.md) for details.
           draft: false
           prerelease: false

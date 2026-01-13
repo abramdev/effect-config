@@ -1,7 +1,7 @@
 {
-  "name": "electron-effect-config",
+  "name": "effect-config",
   "version": "0.1.0",
-  "description": "Configuration management library based on Effect JS",
+  "description": "Type-safe configuration management library for Node.js, browsers, and edge environments with pluggable storage backends, powered by Effect-TS",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -64,20 +64,23 @@
     "effect",
     "effect-ts",
     "typescript",
-    "electron",
+    "browser",
+    "nodejs",
+    "edge",
     "storage",
     "persistence",
     "schema",
-    "validation"
+    "validation",
+    "universal"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/abramdev/electron-effect-config.git"
+    "url": "git+https://github.com/abramdev/effect-config.git"
   },
-  "homepage": "https://github.com/abramdev/electron-effect-config#readme",
+  "homepage": "https://github.com/abramdev/effect-config#readme",
   "bugs": {
-    "url": "https://github.com/abramdev/electron-effect-config/issues"
+    "url": "https://github.com/abramdev/effect-config/issues"
   },
   "author": {
     "name": "abramdev",
