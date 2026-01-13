@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { expect, describe, it } from 'bun:test'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Either from 'effect/Either'

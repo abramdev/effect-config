@@ -1,5 +1,9 @@
 # electron-effect-config
 
+🌐 [English](./README.md) | [中文](./README-zh-CN.md)
+
+> **⚠️ Beta Warning: This project is currently in beta and is not recommended for production use.**
+
 A configuration management library based on Effect JS, providing type-safe configuration persistence for Node.js and Electron applications.
 
 ## Features
@@ -29,175 +33,214 @@ A configuration management library based on Effect JS, providing type-safe confi
 bun add electron-effect-config
 ```
 
-## Development
-
-```bash
-bun run dev
-```
-
 ## Usage
 
+### Configuration Options
+
+Basic configuration options for `makeConfigService`:
+
+**Path Configuration:**
+
+- `path`: Config file path (default: `~/.config/config.json`). Supports `~` expansion for home directory
+- `configName`: Config file name without extension (default: `"config"`). Used with `projectName` to generate default path
+- `projectName`: Project name for config directory (default: derived from package.json). Creates `~/.config/<projectName>/` directory
+- `cwd`: Current working directory for config path resolution. Used when `path` is relative
+- `fileExtension`: File extension without dot (default: `"json"`). e.g., `json`, `yaml`, `toml`
+
+**Basic Configuration:**
+
+- `defaults`: Default config values (applied when config file doesn't exist)
+- `autoSave`: Enable auto-save after config modifications (default: `true`). Set to `false` and manually call `save()` when needed
+- `debounceMs`: Auto-save debounce in milliseconds (default: `0`). Higher values reduce file I/O for frequent changes
+
+**Watch & Events:**
+
+- `watch`: Enable file watching for external changes (Create/Update/Remove events). Auto-reloads config when file changes (default: `false`)
+- `eventQueueCapacity`: Event queue capacity (default: `1000`). Maximum number of pending change events in queue
+- `useSlidingEvents`: Use sliding queue strategy (default: `false`). When `true`, drops oldest events on full queue; when `false`, rejects new events
+
 ### Basic Usage
+
+**Use Case:** Quick setup for a simple CLI tool or small application that needs basic configuration persistence.
 
 Create a config service using default config path (`~/.config/config.json`):
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const config = yield * makeConfigService({})
-
-yield * config.set('theme', 'dark')
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({})
+  yield* config.set('theme', 'dark')
+})
 ```
 
-`makeConfigService` options (ConfigOptions):
+This is perfect for:
 
-- `defaults`: Default configuration values
-- `path`: Config file path (defaults to `~/.config/config.json`)
-- `configName`: Config file name (default `config`)
-- `projectName`: Project name for config directory resolution
-- `projectVersion`: Project version for migrations
-- `cwd`: Working directory for resolving config path
-- `fileExtension`: Config file extension (default `json`)
-- `schema`: Effect Schema for validation
-- `encryptionKey`: Encryption key (string or 32-byte `Uint8Array`)
-- `watch`: Enable file watching
-- `debounceMs`: Debounce interval for auto-save
-- `autoSave`: Enable auto-save
-- `eventQueueCapacity`: Event queue size
-- `useSlidingEvents`: Use sliding queue strategy
-- `configVersion`: Current config version
-- `migrations`: Versioned migration map
-- `serialize`: Custom serialize function
-- `deserialize`: Custom deserialize function
-
-`makeConfigComposerService` options (ConfigComposerOptions):
-
-- `layers`: Config layers ordered by merge priority
-- `defaultWriteLayer`: Default target layer for writes
-
-### Custom Path
-
-Use a custom config file path:
-
-```typescript
-import { makeConfigService } from 'electron-effect-config'
-
-const config =
-  yield *
-  makeConfigService({
-    path: '~/.config/myapp/config.json',
-  })
-
-yield * config.set('theme', 'dark')
-```
-
-### With Defaults
-
-Provide default values for config:
-
-```typescript
-import { makeConfigService } from 'electron-effect-config'
-
-const config =
-  yield *
-  makeConfigService({
-    defaults: {
-      theme: 'light',
-      language: 'zh-CN',
-    },
-  })
-
-const theme = yield * config.get('theme')
-// theme === 'light'
-```
+- CLI tools that need to remember user preferences
+- Small utilities that require minimal configuration
+- Prototypes and quick experiments
+- Testing and development environments
 
 ### With Options
+
+**Use Case:** A production application that needs robust configuration management with sensible defaults, external change detection, and optimized I/O operations.
 
 Enable file watching (Create/Update/Remove events) and auto-save with debounce:
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
+    path: '~/.config/myapp/config.json',
+    defaults: {
+      theme: 'light',
+      language: 'zh-CN',
+    },
     watch: true,
     debounceMs: 1000, // 1 second debounce
     autoSave: true,
   })
-
-yield * config.set('name', 'myapp')
-// File will be watched for all events and changes auto-saved with 1s debounce
+  yield* config.set('name', 'myapp')
+})
 ```
 
-### Config Composer (Optional Multi-Layer)
+This is ideal for:
+
+- Desktop applications that need to sync with external config changes
+- Applications where users might manually edit config files
+- Scenarios requiring reduced file I/O for better performance
+- Production environments with configuration synchronization needs
+
+You can also use `cwd` option to specify working directory for relative paths:
+
+```typescript
+import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
+import * as Path from 'effect/Path'
+
+const program = Effect.gen(function* () {
+  const cwd = yield* Path.resolve('./config')
+  const config = yield* makeConfigService({
+    path: 'app/config.json',
+    cwd,
+  })
+  yield* config.set('theme', 'dark')
+})
+```
+
+This approach is useful for:
+
+- Docker/containerized environments with specific mount points
+- Testing scenarios with isolated config directories
+- Applications that need relative path support
+- Multi-instance deployments with separate config folders
+
+### Config Composer
+
+**Use Case:** Complex applications requiring layered configuration management, such as default settings vs user preferences, or system-wide vs per-user configurations.
 
 Compose multiple config services with merge priority and write routing. Disabled layers are ignored for reads, writes, merges, events, save, and reload. Change events emit merged values only, and `event.config` includes only the changed key. Use `inspect(layerName, key)` when you need layer-level values.
 
 ```typescript
 import { makeConfigService, makeConfigComposerService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const defaultConfig =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const defaultConfig = yield* makeConfigService({
     defaults: {
       theme: 'light',
     },
   })
 
-const userConfig =
-  yield *
-  makeConfigService({
+  const userConfig = yield* makeConfigService({
     defaults: {
       theme: 'dark',
     },
   })
 
-const composer = makeConfigComposerService({
-  layers: [
-    {
-      name: 'defaults',
-      policy: { readOnly: true },
-      service: defaultConfig,
-    },
-    {
-      name: 'user',
-      service: userConfig,
-    },
-  ],
-  defaultWriteLayer: 'user',
+  const composer = makeConfigComposerService({
+    layers: [
+      {
+        name: 'defaults',
+        policy: { readOnly: true },
+        service: defaultConfig,
+      },
+      {
+        name: 'user',
+        service: userConfig,
+      },
+    ],
+    defaultWriteLayer: 'user',
+  })
+
+  // Merged read (later layers override earlier layers)
+  const theme = yield* composer.get('theme')
+
+  // Explicit write to target layer
+  yield* composer.set('theme', 'dim', { targetLayerName: 'user' })
 })
-
-// Merged read (later layers override earlier layers)
-const theme = yield * composer.get('theme')
-
-// Explicit write to target layer
-yield * composer.set('theme', 'dim', { targetLayerName: 'user' })
 ```
 
-### With Encryption
+This pattern is perfect for:
 
-Encrypt config file using AES-256-GCM:
+- Applications with system defaults and user overrides
+- Multi-tenant systems with shared and per-user configurations
+- Plugins or extensions that extend base configuration
+- Environment-specific configs (dev/staging/production)
+- Hierarchical permission systems (read-only defaults + writable user settings)
+
+**Composer Options:**
+
+- `layers`: Config layers ordered by merge priority (later layers override earlier layers). Each layer has a `name`, optional `policy` (e.g., `{ readOnly: true }`), and `service`. Disabled layers are ignored for all operations
+- `defaultWriteLayer`: Default target layer for writes. If not specified, writes must include `targetLayerName` option. Layer names must match a layer in `layers` array
+
+### Encryption
+
+**Use Case:** Applications storing sensitive data like API keys, tokens, passwords, or credentials that must be protected at rest.
+
+Encrypt config file or specific fields using AES-256-GCM.
+
+**Full-File Encryption:**
+
+Encrypt entire config file:
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     encryptionKey: 'my-secret-key-123456', // Or Uint8Array of 32 bytes
   })
-
-yield * config.set('apiKey', 'secret-api-key')
+  yield* config.set('apiKey', 'secret-api-key')
+})
 ```
 
-### With Field-Level Encryption
+Best for:
+
+- Applications where all configuration data must be encrypted
+- Storing highly sensitive information like OAuth tokens
+- Environments requiring maximum security at the cost of readability
+- Backup or export scenarios where all data must be protected
+
+**Field-Level Encryption:**
 
 Encrypt only specific fields using Schema annotations:
+
+This hybrid approach is ideal for:
+
+- Applications with mixed sensitivity levels (public config + private keys)
+- Debugging scenarios where non-sensitive fields should be readable
+- Shared configuration files where some data needs protection
+- Maintaining config file readability while securing credentials
 
 ```typescript
 import { makeConfigService, SENSITIVE_FIELD } from 'electron-effect-config'
 import { Schema } from '@effect/schema'
+import * as Effect from 'effect/Effect'
 
 const AppSchema = Schema.Struct({
   theme: Schema.String,
@@ -216,49 +259,54 @@ const AppSchema = Schema.Struct({
   }),
 })
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     schema: AppSchema,
     encryptionKey: 'my-secret-key-123456',
   })
 
-// Non-sensitive fields remain in plaintext
-yield * config.set('theme', 'dark')
+  // Non-sensitive fields remain in plaintext
+  yield* config.set('theme', 'dark')
 
-// Sensitive fields are automatically encrypted on save
-yield * config.set('apiKey', 'secret-api-key')
+  // Sensitive fields are automatically encrypted on save
+  yield* config.set('apiKey', 'secret-api-key')
+})
 ```
+
+**Encryption Options:**
+
+- `encryptionKey`: Encryption key (string or 32-byte `Uint8Array`). Used for AES-256-GCM encryption of config file or sensitive fields
+- `schema`: Effect Schema for validation. Required for field-level encryption when using `SENSITIVE_FIELD` annotations
 
 **File Format** (with field-level encryption):
 
 ```json
 {
-  "theme": "dark", // Plaintext
-  "language": "zh-CN", // Plaintext
+  "theme": "dark",
+  "language": "zh-CN",
   "database": {
-    // Plaintext
     "host": "localhost",
     "port": 5432
   },
   "_encrypted": {
-    // Encrypted fields
-    "apiKey": {
-      "data": "...",
-      "iv": "...",
-      "authTag": "...",
-      "salt": "..."
-    },
-    "database.password": {
-      "data": "...",
-      "iv": "...",
-      "authTag": "...",
-      "salt": "..."
-    }
+    "apiKey": "eyJpIjoi...In0...",
+    "database.password": "eyJpIjoi...In0..."
   },
+  "_signature": "abc123...",
+  "_signatureSalt": "def456...",
   "_version": "1.0.0"
 }
 ```
+
+Each encrypted field is a Base64-encoded JSON string containing:
+
+- `i`: IV (initialization vector) as hex string
+- `a`: authTag (authentication tag) as hex string
+- `d`: encrypted data as hex string
+- `t`: data type (string/number/boolean/null)
+- `s`: salt as hex string (optional)
+
+The `_signature` and `_signatureSalt` fields provide HMAC-based integrity verification.
 
 **Key Features:**
 
@@ -268,7 +316,47 @@ yield * config.set('apiKey', 'secret-api-key')
 - Supports nested sensitive fields (e.g., `database.password`)
 - Each encrypted field uses its own salt for enhanced security
 
-### With Type-Safe Migrations
+### Schema Validation
+
+**Use Case:** Applications requiring strict type safety and runtime validation, especially in production environments where configuration errors must be caught early.
+
+Validate config structure using Effect Schema:
+
+```typescript
+import { makeConfigService } from 'electron-effect-config'
+import { Schema } from '@effect/schema'
+import * as Effect from 'effect/Effect'
+
+const AppSchema = Schema.Struct({
+  name: Schema.String,
+  count: Schema.Number,
+  theme: Schema.Literal('light', 'dark'),
+})
+
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
+    schema: AppSchema,
+  })
+  yield* config.set('name', 'test')
+  // Will be validated against schema
+})
+```
+
+This is essential for:
+
+- Production applications with strict type requirements
+- Preventing configuration errors at runtime
+- Enforcing data contracts and constraints
+- APIs that expose configuration to external users
+- Complex applications with nested config structures
+
+**Schema Option:**
+
+- `schema`: Effect Schema for validation. Validates config on load and after modifications
+
+### Config Migrations
+
+**Use Case:** Long-lived applications that evolve over time, requiring configuration structure updates while preserving existing user data.
 
 Use type-safe config migrations with Schema validation:
 
@@ -360,6 +448,19 @@ console.log(newConfig.language) // ✅ Works
 // console.log(newConfig.name)   // ❌ TypeScript error: name doesn't exist in v3
 ```
 
+This is critical for:
+
+- Applications with multiple releases and evolving schemas
+- Maintaining backward compatibility with existing user configs
+- Preventing data loss during upgrades
+- Ensuring type safety across different config versions
+- Production rollbacks and version management
+
+**Migration Options:**
+
+- `configVersion`: Current config version for migrations. Used to apply migrations when loading older config files
+- `migrations`: Versioned migration map with schemas and migration functions. Maps version strings to migration objects
+
 **Migration Rules:**
 
 - Versions must be defined in order (e.g., '1.0.0', '2.0.0', '3.0.0')
@@ -369,61 +470,58 @@ console.log(newConfig.language) // ✅ Works
 - Each migration step validates input data against previous version schema
 - Final result is validated against target version schema
 
-### With Schema Validation
-
-Validate config structure using Effect Schema:
-
-```typescript
-import { makeConfigService } from 'electron-effect-config'
-import { Schema } from '@effect/schema'
-
-const AppSchema = Schema.Struct({
-  name: Schema.String,
-  count: Schema.Number,
-  theme: Schema.Literal('light', 'dark'),
-})
-
-const config =
-  yield *
-  makeConfigService({
-    schema: AppSchema,
-  })
-
-yield * config.set('name', 'test')
-// Will be validated against schema
-```
-
 ### With File Watching
+
+**Use Case:** Applications running in environments where configuration might be changed by external tools, scripts, or manual editing.
 
 Enable automatic reloading when file changes externally (Create/Update/Remove events):
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     watch: true,
   })
-
-// When file is created/updated/removed externally, config is auto-reloaded
+  // When file is created/updated/removed externally, config is auto-reloaded
+})
 ```
 
-### With Event Queue Configuration
+Perfect for:
+
+- Development environments where configs are edited manually
+- CI/CD pipelines that inject configuration
+- Systems with external config management tools
+- Applications sharing configs with other processes
+- Hot-reload scenarios without restarting the app
+
+### Event System
+
+**Use Case:** High-performance applications requiring efficient event handling for configuration changes, especially when changes occur frequently.
 
 Configure event queue capacity and strategy for high-frequency config changes:
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
+import * as Effect from 'effect/Effect'
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     eventQueueCapacity: 2000, // Increased capacity for high-frequency changes
     useSlidingEvents: true, // Use sliding strategy to drop old events when full
     debounceMs: 500, // Debounce save to reduce I/O
   })
+})
 ```
+
+This is ideal for:
+
+- Real-time applications with frequent config updates
+- Dashboard or monitoring tools
+- Multi-user collaborative environments
+- Preventing event queue overflow in busy systems
+- Optimizing memory usage for long-running applications
 
 **Event Queue Strategies:**
 
@@ -432,15 +530,16 @@ const config =
 
 ### With Custom Serialization
 
+**Use Case:** Applications requiring non-standard config formats like YAML, TOML, or custom DSLs, or when pretty-printing is needed for readability.
+
 Provide custom serialize/deserialize functions for non-JSON formats:
 
 ```typescript
 import { makeConfigService } from 'electron-effect-config'
 import * as Effect from 'effect/Effect'
 
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     serialize: (data) => Effect.succeed(JSON.stringify(data, null, 2)), // Pretty-print JSON
     deserialize: (data) =>
       Effect.try({
@@ -448,9 +547,27 @@ const config =
         catch: (error) => new Error(`Failed to parse config: ${String(error)}`),
       }),
   })
+})
 ```
 
-### Using Storage Abstraction Layer
+Suitable for:
+
+- Supporting multiple config formats (YAML, TOML, INI)
+- Custom serialization requirements (compression, encoding)
+- Pretty-printing for human-readable configs
+- Integration with legacy config systems
+- Special formats for edge cases or domain-specific needs
+
+**Serialization Options:**
+
+- `serialize`: Custom serialization function converting config object to string (default: `JSON.stringify`). Use for pretty-printing or non-JSON formats
+- `deserialize`: Custom deserialization function parsing string to config object (default: `JSON.parse`). Must return an Effect
+
+### Advanced Usage
+
+**Use Case:** Complex architectures requiring flexible storage backends, dependency injection, or custom persistence strategies.
+
+**Using Storage Abstraction Layer:**
 
 Use pluggable storage backends for flexible configuration persistence:
 
@@ -480,30 +597,7 @@ const program = Effect.gen(function* () {
 Effect.runPromise(program.pipe(Effect.provide(fileStorageLayer)))
 ```
 
-### Electron Integration
-
-Use with Electron's app.getPath for config directory:
-
-```typescript
-import { app } from 'electron'
-import * as Effect from 'effect/Effect'
-import { ConfigLayer, ConfigTag, FileSystemStorageLive } from 'electron-effect-config'
-
-const storageLayer = FileSystemStorageLive({
-  cwd: app.getPath('userData'),
-})
-
-const configLayer = ConfigLayer({}, storageLayer)
-
-const program = Effect.gen(function* () {
-  const config = yield* ConfigTag
-  return config
-})
-
-Effect.runPromise(program.pipe(Effect.provide(configLayer)))
-```
-
-### Storage Interface
+**Custom Storage Interface:**
 
 Use custom storage implementation (FileSystemStorage or MemoryStorage):
 
@@ -549,43 +643,20 @@ makeConfigService<T extends Record<string, unknown>>(
 ): Effect.Effect<Config<T>, ConfigError, StorageTag | Scope>
 ```
 
-**Parameters:**
-
-- `options` (optional): Configuration options
-  - `defaults`: Default config values
-  - `path`: Config file path (default: `~/.config/config.json`)
-  - `configName`: Config file name (default: `"config"`)
-  - `projectName`: Project name for config directory (default: derived from package.json)
-  - `projectVersion`: Project version for config tracking
-  - `cwd`: Current working directory for config path resolution
-  - `fileExtension`: File extension (default: `"json"`)
-  - `schema`: Schema for validation
-  - `encryptionKey`: Encryption key (string or 32-byte Uint8Array)
-  - `watch`: Enable file watching (default: `false`)
-  - `debounceMs`: Auto-save debounce in ms (default: `0`)
-  - `autoSave`: Enable auto-save (default: `true`)
-  - `eventQueueCapacity`: Event queue capacity (default: `1000`)
-  - `useSlidingEvents`: Use sliding queue strategy (default: `false`)
-  - `configVersion`: Current config version for migrations
-  - `migrations`: Config migration functions keyed by version
-  - `serialize`: Custom serialization function
-  - `deserialize`: Custom deserialization function
-
-**Returns:**
-
-Effect that succeeds with a `Config<T>` instance
+See [Configuration Options](#configuration-options) for available options.
 
 **Example:**
 
 ```typescript
-const config =
-  yield *
-  makeConfigService({
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
     defaults: {
       name: 'default',
       count: 0,
     },
   })
+  return config
+})
 ```
 
 ### Config Interface
@@ -624,10 +695,12 @@ Get config value by key.
 config.get('theme')
 // Returns: Effect<Option<FlatConfigValue>>
 
-const value = yield * config.get('theme')
-if (Option.isSome(value)) {
-  console.log(value.value)
-}
+const program = Effect.gen(function* () {
+  const value = yield* config.get('theme')
+  if (Option.isSome(value)) {
+    console.log(value.value)
+  }
+})
 ```
 
 **Parameters:**
@@ -647,14 +720,17 @@ Set config value(s). Supports both single key-value and batch setting.
 
 ```typescript
 // Single key-value
-yield * config.set('theme', 'dark')
+const program1 = Effect.gen(function* () {
+  yield* config.set('theme', 'dark')
+})
 
 // Batch setting
-yield *
-  config.set({
+const program2 = Effect.gen(function* () {
+  yield* config.set({
     'app.theme.color': 'blue',
     'database.port': 5432,
   })
+})
 ```
 
 **Parameters:**
@@ -671,7 +747,9 @@ Effect that completes when the value(s) are set and saved to file
 Delete config key.
 
 ```typescript
-yield * config.delete('theme')
+const program = Effect.gen(function* () {
+  yield* config.delete('theme')
+})
 ```
 
 **Parameters:**
@@ -687,7 +765,9 @@ Effect that completes when the key is deleted
 Clear all config and restore to defaults. Notifies all registered listeners.
 
 ```typescript
-yield * config.clear()
+const program = Effect.gen(function* () {
+  yield* config.clear()
+})
 ```
 
 **Returns:**
@@ -699,8 +779,10 @@ Effect that completes when all config is cleared and all listeners are notified
 Check if a config key exists.
 
 ```typescript
-const exists = yield * config.has('theme')
-// exists === true
+const program = Effect.gen(function* () {
+  const exists = yield* config.has('theme')
+  // exists === true
+})
 ```
 
 **Parameters:**
@@ -716,7 +798,9 @@ Effect containing a boolean indicating if the key exists
 Manually save config to file (usually not needed as auto-save is enabled).
 
 ```typescript
-yield * config.save()
+const program = Effect.gen(function* () {
+  yield* config.save()
+})
 ```
 
 **Returns:**
@@ -728,7 +812,9 @@ Effect that completes when config is saved to file
 Reload config from file and notify all registered listeners.
 
 ```typescript
-yield * config.reload()
+const program = Effect.gen(function* () {
+  yield* config.reload()
+})
 ```
 
 **Returns:**
@@ -740,14 +826,13 @@ Effect that completes when config is reloaded from file and all listeners are no
 Listen to changes for a specific key.
 
 ```typescript
-const unsubscribe =
-  yield *
-  config.onChange('theme', (newValue, oldValue) => {
+const program = Effect.gen(function* () {
+  const unsubscribe = yield* config.onChange('theme', (newValue, oldValue) => {
     console.log(`Theme changed from ${oldValue} to ${newValue}`)
   })
-
-// Call unsubscribe when done
-unsubscribe()
+  // Call unsubscribe when done
+  unsubscribe()
+})
 ```
 
 **Parameters:**
@@ -764,14 +849,13 @@ Effect that returns an `Unsubscribe` function to stop listening
 Listen to all config changes.
 
 ```typescript
-const unsubscribeEffect =
-  yield *
-  config.onAnyChange((event) => {
+const program = Effect.gen(function* () {
+  const unsubscribeEffect = yield* config.onAnyChange((event) => {
     console.log(`Key ${event.key} changed from ${event.oldValue} to ${event.newValue}`)
   })
-
-// Run the unsubscribe effect when done
-yield * unsubscribeEffect
+  // Run the unsubscribe effect when done
+  yield* unsubscribeEffect
+})
 ```
 
 **Parameters:**
@@ -789,10 +873,11 @@ Get a stream of change events for a specific key using Effect Streams.
 ```typescript
 const stream = config.onChangeStream('theme')
 
-yield *
-  Stream.runForEach(stream, (event) => {
+const program = Effect.gen(function* () {
+  yield* Stream.runForEach(stream, (event) => {
     console.log('Theme changed:', event)
   })
+})
 ```
 
 ### onAnyChangeStream
@@ -802,71 +887,11 @@ Get a stream of all config change events using Effect Streams.
 ```typescript
 const stream = config.onAnyChangeStream()
 
-yield *
-  Stream.runForEach(stream, (event) => {
+const program = Effect.gen(function* () {
+  yield* Stream.runForEach(stream, (event) => {
     console.log('Config changed:', event)
   })
-```
-
-### runMigrationsTyped
-
-Run type-safe config migrations with Schema validation.
-
-```typescript
-runMigrationsTyped<const T extends MigrationMap>(
-  oldData: unknown,
-  targetVersion: keyof T,
-  migrations: T,
-): Effect.Effect<Schema.Schema.Type<T[keyof T]['schema']>, MigrationParseError | MigrationStepError>
-```
-
-**Parameters:**
-
-- `oldData`: Old version config data
-- `targetVersion`: Target version to migrate to
-- `migrations`: Version migration map with schemas and migration functions
-
-**Returns:**
-
-Effect that succeeds with migrated data (type inferred as target version type)
-
-**Example:**
-
-```typescript
-const result = await Effect.runPromise(runMigrationsTyped(oldData, '3.0.0', migrations))
-// TypeScript infers result as v3.0.0 schema type
-```
-
-### validateMigrationChain
-
-Validate migration chain completeness.
-
-```typescript
-validateMigrationChain<T extends MigrationMap>(
-  migrations: T,
-): Effect.Effect<void, MigrationStepError>
-```
-
-**Parameters:**
-
-- `migrations`: Version migration map to validate
-
-**Returns:**
-
-Effect that succeeds if migration chain is valid, fails with MigrationStepError otherwise
-
-**Validation Rules:**
-
-1. First version must NOT have `migrateFrom` function
-2. All subsequent versions must have `migrateFrom` function
-
-**Example:**
-
-```typescript
-const result = await Effect.runPromise(Effect.either(validateMigrationChain(migrations)))
-if (result._tag === 'Left') {
-  console.error('Invalid migration chain:', result.left.message)
-}
+})
 ```
 
 ## Exported Functions
@@ -982,134 +1007,6 @@ export {
   MigrationStepError,
 }
 ```
-
-## Architecture
-
-### Module Structure
-
-```
-src/
-├── crypto.ts           # Encryption/decryption (AES-256-GCM)
-├── file.ts             # File operations and atomic writes
-├── migration.ts        # Config migrations
-├── sensitive.ts        # Field-level encryption and sensitive fields
-├── validation.ts       # Config validation logic
-├── schema.ts           # Schema helpers
-├── errors.ts           # Typed error definitions
-├── types.ts            # Types and interfaces
-├── storage/            # Storage backends
-│   ├── index.ts        # Storage interface exports
-│   ├── FileSystemStorage.ts  # FileSystemStorage implementation
-│   └── MemoryStorage.ts     # MemoryStorage implementation
-├── service.ts          # Config service core logic
-└── index.ts            # Public API exports
-```
-
-### Storage Backends
-
-**FileSystemStorage**
-
-- File system persistence
-- Supports atomic writes
-- Automatically creates directories
-- Supports file watching
-- Cross-platform path handling
-
-**MemoryStorage**
-
-- In-memory storage implementation
-- No I/O, high performance
-- Suitable for tests and temporary scenarios
-- Supports initial config injection
-
-### Core Design Patterns
-
-**Ref-Based State Management**
-
-- Thread-safe state management with Effect `Ref`
-- Single source of truth for consistency
-- Atomic updates to avoid race conditions
-
-**PubSub Event System**
-
-- Effect `PubSub` based event publish/subscribe model
-- Supports `bounded` and `sliding` queue strategies
-- Efficient event distribution
-- Automatic cleanup of stale events
-
-**Debounced Auto-Save**
-
-- Debouncing reduces frequent file I/O
-- Configurable debounce delay
-- Uses `Fiber` to manage timer lifecycle
-- Cancellation avoids stale writes
-
-### Key Features
-
-**Atomic File Writes**
-
-- Uses temp file + rename for atomic writes
-- Prevents corruption on process crash
-- Cleans up temp files automatically
-
-**Comprehensive Event System**
-
-- `reload()` notifies listeners of config reload
-- `clear()` notifies listeners of config reset
-- `onChange()` and `onAnyChange()` cover all config changes
-- `onChangeStream()` and `onAnyChangeStream()` provide streaming APIs
-- Configurable event queue capacity and strategy
-
-**Enhanced File Watching**
-
-- Handles file system events: Create, Update, Remove
-- Debounced to avoid frequent triggers
-- Automatically reloads config files
-- Preserves in-memory state on file removal
-
-**Stream Type Safety**
-
-- `onChangeStream()` returns a Stream with `Scope.Scope` dependency
-- `onAnyChangeStream()` returns a Stream with `Scope.Scope` dependency
-- Ensures proper resource cleanup
-- Supports Effect Stream composition
-
-**Pluggable Storage Layer**
-
-- Supports custom storage backends via `StorageTag`
-- Unified storage interface abstraction
-- Easy to extend to cloud storage or databases
-
-### Error Handling
-
-**Tagged Error Types**
-
-All errors are created with `Data.TaggedError` for type-safe handling:
-
-- **File Errors**: `FileNotFoundError`, `PermissionDeniedError`, `FileReadError`, `FileWriteError`, `FileWatchError`
-- **Validation Errors**: `DataValidationError`, `TypeValidationError`, `RequiredFieldError`, `ConfigValidationErrors`
-- **Serialization Errors**: `JsonParseError`, `JsonSerializeError`, `DeserializeError`, `SerializeError`
-- **Encryption Errors**: `EncryptionKeyError`, `EncryptionFormatError`, `EncryptionOperationError`
-- **Migration Errors**: `MigrationParseError`, `MigrationStepError`
-
-2. **Default Path**: Config is stored in `~/.config/config.json` by default
-3. **File Watching**: Requires `watch: true` in options to enable. Handles Create/Update/Remove events with automatic config reloading
-4. **Atomic Writes**: Config files use atomic writes (temp file + rename) to prevent corruption on process crashes
-5. **Event System**: `reload()` and `clear()` methods notify all registered listeners of configuration changes
-6. **Thread Safety**: All config operations use Effect's Ref-based state management for thread safety
-7. **Error Handling**: File operations return typed `ConfigError`, use `Effect.catchTag` for specific error handling
-8. **Default Values**: Applied only when config file doesn't exist
-9. **Flat Structure**: Config uses flat key naming, dot (`.`) is treated as a regular character
-10. **Scope Management**: Stream operations (`onChangeStream`, `onAnyChangeStream`) require proper `Scope` management for resource cleanup
-11. **Event Queue**: Configure `eventQueueCapacity` and `useSlidingEvents` based on your application's change frequency
-12. **Debouncing**: Use `debounceMs` to reduce file I/O operations for high-frequency config changes
-13. **Storage Backends**: Choose between `FileSystemStorage` for persistence or `MemoryStorage` for testing
-14. **Custom Serialization**: Provide custom `serialize`/`deserialize` for non-JSON formats or pretty-printing
-15. **Encryption**: Field-level encryption uses Schema annotations, full-file encryption uses `encryptionKey` option
-16. **Migrations**:
-    - Use `migrations` object with `MigrationFunction` for basic migrations (legacy)
-    - Use `runMigrationsTyped` with `MigrationMap` for type-safe migrations with Schema validation
-    - Type-safe migrations provide compile-time type checking and automatic Schema validation
 
 ## License
 

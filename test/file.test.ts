@@ -1,4 +1,5 @@
-import { isFlatValue } from '../src/file.ts'
+import { describe, it, expect } from 'bun:test'
+import { isFlatValue } from '../src/file'
 
 describe('isFlatValue', () => {
   it('应该返回 true 对于基本类型', () => {

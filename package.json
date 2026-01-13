@@ -29,6 +29,7 @@
     "fmt": "prettier --write src test",
     "fmt:check": "prettier --check src test",
     "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc --project tsconfig.test.json --noEmit",
     "build:types": "tsc --declaration --emitDeclarationOnly",
     "prepublishOnly": "bun run build:types",
     "precommit": "lefthook run pre-commit",

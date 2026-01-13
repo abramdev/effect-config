@@ -9,18 +9,10 @@
     "declaration": true,
     "declarationDir": "./dist",
     "rootDir": "./src",
+    "types": ["bun-types"],
     "plugins": [
       {
-        "name": "@effect/language-service",
-        "namespaceImportPackages": ["effect", "schema"],
-        "setup": {
-          "namespaceImportDeclarations": [
-            {
-              "name": "effect",
-              "asNamespace": "effect"
-            }
-          ]
-        }
+        "name": "@effect/language-service"
       }
     ]
   },
