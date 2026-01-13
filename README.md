@@ -599,24 +599,23 @@ Effect.runPromise(program.pipe(Effect.provide(fileStorageLayer)))
 
 **Custom Storage Interface:**
 
-Use custom storage implementation (FileSystemStorage or MemoryStorage):
+Use pluggable storage backends via Layer factories:
 
 ```typescript
 import {
   makeConfigService,
-  FileSystemStorage,
-  MemoryStorage,
+  FileSystemStorageLive,
+  MemoryStorageLive,
   StorageTag,
 } from 'electron-effect-config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
-const storageLayer = Layer.succeed(
-  StorageTag,
-  new FileSystemStorage<AppConfig>({
-    configPath: '/path/to/config.json',
-  }),
-)
+// Use file system storage with custom path
+const storageLayer = FileSystemStorageLive<AppConfig>({
+  configName: 'app',
+  path: '/path/to/config.json',
+})
 
 const program = Effect.gen(function* () {
   const config = yield* makeConfigService<AppConfig>({})
@@ -625,8 +624,10 @@ const program = Effect.gen(function* () {
 
 Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
 
-// Or use in-memory storage
-const memoryStorageLayer = Layer.succeed(StorageTag, new MemoryStorage<AppConfig>())
+// Or use in-memory storage (for testing)
+const memoryStorageLayer = MemoryStorageLive<AppConfig>({
+  initialConfig: { theme: 'light' },
+})
 
 Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
 ```
@@ -908,12 +909,22 @@ export {
   ConfigComposerLive,
   ConfigComposerLayer,
 
-  // Storage backends
-  FileSystemStorage,
+  // Storage backends (Layer factories)
   FileSystemStorageLive,
-  MemoryStorage,
   MemoryStorageLive,
+  makeBrowserStorage,
+  LocalStorageLive,
+  SessionStorageLive,
   StorageTag,
+
+  // Storage types
+  type FileSystemStorageConfig,
+  type BrowserStorageConfig,
+  type BrowserStorageType,
+  type WebStorage,
+  type LocalStorageConfig,
+  type SessionStorageConfig,
+  Storage,
 
   // File operations
   getConfigPath,
@@ -974,7 +985,6 @@ export {
   OnDidAnyChangeCallback,
   OnDidComposerChangeCallback,
   Unsubscribe,
-  Storage,
   MigrationFunction,
 
   // Error types
@@ -1005,6 +1015,11 @@ export {
   MigrationError,
   MigrationParseError,
   MigrationStepError,
+  BrowserStorageError,
+  BrowserStorageUnavailableError,
+  BrowserStorageQuotaExceededError,
+  BrowserStorageAccessDeniedError,
+  BrowserStorageWatchError,
 }
 ```
 

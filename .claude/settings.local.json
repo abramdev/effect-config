@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck:*)",
+      "Bash(bun test:*)",
+      "Bash(npm run test:*)",
+      "Bash(bun pm:*)",
+      "Bash(cat:*)",
+      "WebSearch",
+      "Bash(find:*)",
+      "Bash(bun install:*)",
+      "Bash(timeout:*)",
+      "Bash(node:*)",
+      "Bash(bun:*)",
+      "Bash(echo:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

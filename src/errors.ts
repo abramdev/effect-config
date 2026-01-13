@@ -203,8 +203,48 @@ export type ValidationError =
   | ConfigValidationErrors
   | ConfigValidationError
 
+// ============================================================================
+// 浏览器存储错误
+// ============================================================================
+
+/** 浏览器存储不可用错误 */
+export class BrowserStorageUnavailableError extends Data.TaggedError('BrowserStorageUnavailableError')<{
+  readonly message: string
+  readonly storageType: 'localStorage' | 'sessionStorage'
+  readonly cause?: unknown
+}> {}
+
+/** 浏览器存储配额超限错误 */
+export class BrowserStorageQuotaExceededError extends Data.TaggedError('BrowserStorageQuotaExceededError')<{
+  readonly message: string
+  readonly storageType: 'localStorage' | 'sessionStorage'
+  readonly key?: string
+  readonly cause?: unknown
+}> {}
+
+/** 浏览器存储访问被拒绝错误（如隐私模式） */
+export class BrowserStorageAccessDeniedError extends Data.TaggedError('BrowserStorageAccessDeniedError')<{
+  readonly message: string
+  readonly storageType: 'localStorage' | 'sessionStorage'
+  readonly cause?: unknown
+}> {}
+
+/** 浏览器存储事件监听错误 */
+export class BrowserStorageWatchError extends Data.TaggedError('BrowserStorageWatchError')<{
+  readonly message: string
+  readonly storageType: 'localStorage' | 'sessionStorage'
+  readonly cause?: unknown
+}> {}
+
 /** 配置组合错误联合类型 */
 export type ComposerError = LayerWriteDeniedError
+
+/** 浏览器存储错误联合类型 */
+export type BrowserStorageError =
+  | BrowserStorageUnavailableError
+  | BrowserStorageQuotaExceededError
+  | BrowserStorageAccessDeniedError
+  | BrowserStorageWatchError
 
 /** 序列化错误联合类型 */
 export type SerializationError =
@@ -234,3 +274,4 @@ export type ConfigError =
   | EncryptionError
   | MigrationError
   | ServiceNotProvidedError
+  | BrowserStorageError

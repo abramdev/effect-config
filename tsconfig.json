@@ -10,11 +10,7 @@
     "declarationDir": "./dist",
     "rootDir": "./src",
     "types": ["bun-types"],
-    "plugins": [
-      {
-        "name": "@effect/language-service"
-      }
-    ]
+    "skipLibCheck": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test"]

@@ -1,0 +1,24 @@
+{
+  "name": "electron-effect-config-examples",
+  "version": "0.1.0",
+  "description": "Example code for electron-effect-config",
+  "type": "module",
+  "scripts": {
+    "dev": "run-examples.ts",
+    "list": "run-examples.ts",
+    "run": "run-examples.ts",
+    "basic:01": "bun basic/01-simple-usage.ts",
+    "basic:02": "bun basic/02-with-options.ts",
+    "basic:03": "bun basic/03-events.ts",
+    "basic:04": "bun basic/04-streams.ts",
+    "basic:05": "bun basic/05-batch-operations.ts",
+    "advanced:01": "bun advanced/01-schema-validation.ts",
+    "advanced:02": "bun advanced/02-migrations.ts",
+    "advanced:03": "bun advanced/03-encryption.ts",
+    "advanced:04": "bun advanced/04-composer.ts",
+    "advanced:05": "bun advanced/05-custom-serialization.ts",
+    "advanced:06": "bun advanced/06-storage-abstraction.ts",
+    "all": "bun run-all.ts",
+    "all:sequential": "for file in basic/*.ts advanced/*.ts; do bun \"$file\" || true; done"
+  }
+}

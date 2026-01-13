@@ -6,7 +6,12 @@ export {
   makeConfigComposerService,
 } from './composer'
 
-export { FileSystemStorageLive, MemoryStorageLive } from './storage'
+export {
+  FileSystemStorageLive,
+  MemoryStorageLive,
+  FileSystemStorage,
+  MemoryStorage,
+} from './storage'
 export { jsonParse, jsonSerialize, parseJsonString, parseJsonObject } from './json-utils'
 export { validateConfigForSave, decodeConfigAfterLoad } from './validation'
 export {

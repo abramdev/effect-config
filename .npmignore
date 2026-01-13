@@ -1,4 +1,5 @@
-# Source files - keep src/*.ts for published package
+# Source files
+src/
 test/
 *.test.ts
 *.test-d.ts
@@ -19,21 +20,21 @@ lefthook.yml
 
 # Config files
 tsconfig.json
+tsconfig.test.json
+tsdown.config.ts
 bunfig.toml
 prettier.config.mjs
 oxlint.config.json
 
 # Lock files
-bun.lock
+bun.lockb
 package-lock.json
 
-# Build artifacts
+# Build artifacts (we publish dist/, so ignore others)
 out/
 *.tsbuildinfo
 
 # Test files
-test/
-*.test.ts
 coverage/
 
 # Logs and caches
@@ -47,4 +48,4 @@ logs/
 # IDE
 .idea/
 .vscode/
-.DS_Store
+.DS_Store/

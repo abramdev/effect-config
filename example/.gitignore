@@ -1,0 +1,6 @@
+# Ignore example runtime data
+config-data/
+*.log
+
+# Ignore node_modules
+node_modules/

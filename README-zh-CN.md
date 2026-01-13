@@ -599,24 +599,23 @@ Effect.runPromise(program.pipe(Effect.provide(fileStorageLayer)))
 
 **自定义存储接口:**
 
-使用自定义存储实现(FileSystemStorage 或 MemoryStorage):
+通过 Layer 工厂使用可插拔的存储后端：
 
 ```typescript
 import {
   makeConfigService,
-  FileSystemStorage,
-  MemoryStorage,
+  FileSystemStorageLive,
+  MemoryStorageLive,
   StorageTag,
 } from 'electron-effect-config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
-const storageLayer = Layer.succeed(
-  StorageTag,
-  new FileSystemStorage<AppConfig>({
-    configPath: '/path/to/config.json',
-  }),
-)
+// 使用文件系统存储并指定自定义路径
+const storageLayer = FileSystemStorageLive<AppConfig>({
+  configName: 'app',
+  path: '/path/to/config.json',
+})
 
 const program = Effect.gen(function* () {
   const config = yield* makeConfigService<AppConfig>({})
@@ -625,8 +624,10 @@ const program = Effect.gen(function* () {
 
 Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
 
-// 或使用内存存储
-const memoryStorageLayer = Layer.succeed(StorageTag, new MemoryStorage<AppConfig>())
+// 或使用内存存储（用于测试）
+const memoryStorageLayer = MemoryStorageLive<AppConfig>({
+  initialConfig: { theme: 'light' },
+})
 
 Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
 ```
@@ -908,12 +909,22 @@ export {
   ConfigComposerLive,
   ConfigComposerLayer,
 
-  // 存储后端
-  FileSystemStorage,
+  // 存储后端 (Layer 工厂)
   FileSystemStorageLive,
-  MemoryStorage,
   MemoryStorageLive,
+  makeBrowserStorage,
+  LocalStorageLive,
+  SessionStorageLive,
   StorageTag,
+
+  // 存储类型
+  type FileSystemStorageConfig,
+  type BrowserStorageConfig,
+  type BrowserStorageType,
+  type WebStorage,
+  type LocalStorageConfig,
+  type SessionStorageConfig,
+  Storage,
 
   // 文件操作
   getConfigPath,
@@ -974,7 +985,6 @@ export {
   OnDidAnyChangeCallback,
   OnDidComposerChangeCallback,
   Unsubscribe,
-  Storage,
   MigrationFunction,
 
   // 错误类型
@@ -1005,6 +1015,11 @@ export {
   MigrationError,
   MigrationParseError,
   MigrationStepError,
+  BrowserStorageError,
+  BrowserStorageUnavailableError,
+  BrowserStorageQuotaExceededError,
+  BrowserStorageAccessDeniedError,
+  BrowserStorageWatchError,
 }
 ```
 

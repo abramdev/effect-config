@@ -26,9 +26,14 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly configName?: string
   readonly projectName?: string
   readonly projectVersion?: string
+
+  /** 文件系统目录路径，仅适用于 FileSystemStorage */
   readonly cwd?: string
+
   /**
    * 加密密钥，使用 Redacted 包装以防止意外泄露到日志中
+   *
+   * **注意**：浏览器存储（LocalStorage/SessionStorage）暂不支持加密
    *
    * @example
    * ```ts
@@ -40,7 +45,10 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
    * ```
    */
   readonly encryptionKey?: Redacted.Redacted
+
+  /** 文件扩展名，仅适用于 FileSystemStorage */
   readonly fileExtension?: string
+
   readonly watch?: boolean
   readonly debounceMs?: number
   readonly autoSave?: boolean
@@ -51,6 +59,8 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly enableMigration?: boolean
   readonly serialize?: (data: T) => Effect.Effect<string, never>
   readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
+
+  /** 是否同步文件到磁盘，仅适用于 FileSystemStorage */
   readonly fsync?: boolean
 }
 
