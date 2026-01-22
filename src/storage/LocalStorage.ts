@@ -1,10 +1,6 @@
-import type { ConfigOptions, Storage } from '../types'
+import type { ConfigOptions } from '../types'
 import type { ConfigError } from '../errors'
-import {
-  makeBrowserStorage,
-  type BrowserStorageConfig,
-  type WebStorage,
-} from './BrowserStorage'
+import { makeBrowserStorage, type BrowserStorageConfig, type WebStorage } from './BrowserStorage'
 import {
   BrowserStorageUnavailableError,
   BrowserStorageQuotaExceededError,
@@ -16,30 +12,30 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
 /**
- * LocalStorage 配置接口
+ * LocalStorage configuration interface
  */
 export interface LocalStorageConfig {
-  /** 存储键名，用于标识配置在 localStorage 中的键 */
+  /** Storage key name, used to identify configuration in localStorage */
   readonly storageKey: string
 }
 
 /**
- * 获取 localStorage 实例
+ * Get localStorage instance
  *
- * 检查浏览器环境并返回可用的 localStorage 实例。
+ * Checks browser environment and returns available localStorage instance.
  *
- * @returns localStorage 实例
+ * @returns localStorage instance
  */
 const getLocalStorage = (): Effect.Effect<WebStorage, ConfigError> => {
   return Effect.try({
     try: () => {
-      // 检查是否在浏览器环境中（通过 typeof 检查全局对象）
+      // Check if in browser environment (via typeof check on global object)
       const globalWindow = typeof globalThis !== 'undefined' ? globalThis : undefined
       const hasWindow = globalWindow && typeof (globalWindow as any).localStorage !== 'undefined'
 
       if (!hasWindow) {
         throw new BrowserStorageUnavailableError({
-          message: '浏览器环境不可用，无法访问 localStorage API',
+          message: 'Browser environment unavailable, cannot access localStorage API',
           storageType: 'localStorage',
           cause: undefined,
         })
@@ -47,30 +43,30 @@ const getLocalStorage = (): Effect.Effect<WebStorage, ConfigError> => {
 
       const storage = (globalWindow as any).localStorage as WebStorage
 
-      // 测试 localStorage 是否真正可用
+      // Test if localStorage is actually available
       try {
         const testKey = '__localStorage_test__'
         storage.setItem(testKey, 'test')
         storage.removeItem(testKey)
       } catch (error) {
-        // 通过鸭子类型检测 DOMException
+        // Detect DOMException via duck typing
         const err = error as { name?: string; code?: number }
         if (err.code === 22 || err.name === 'QuotaExceededError') {
           throw new BrowserStorageQuotaExceededError({
-            message: 'localStorage 配额已满或被禁用',
+            message: 'localStorage quota exceeded or disabled',
             storageType: 'localStorage',
             cause: error,
           })
         }
         if (err.code === 18 || err.name === 'SecurityError') {
           throw new BrowserStorageAccessDeniedError({
-            message: 'localStorage 访问被拒绝（可能在隐私模式下）',
+            message: 'localStorage access denied (possibly in privacy mode)',
             storageType: 'localStorage',
             cause: error,
           })
         }
         throw new BrowserStorageUnavailableError({
-          message: '无法访问 localStorage',
+          message: 'Cannot access localStorage',
           storageType: 'localStorage',
           cause: error,
         })
@@ -83,29 +79,29 @@ const getLocalStorage = (): Effect.Effect<WebStorage, ConfigError> => {
 }
 
 /**
- * LocalStorage 存储实现
+ * LocalStorage storage implementation
  *
- * 使用浏览器的 localStorage API 作为配置存储后端。
+ * Uses browser's localStorage API as configuration storage backend.
  *
- * **特点**：
- * - 数据持久化存储，除非用户手动清除浏览器数据
- * - 同源（same-origin）的所有标签页和窗口共享数据
- * - 存储空间限制通常为 5-10MB
- * - 只能存储字符串，自动进行 JSON 序列化/反序列化
- * - 支持 Schema 验证和数据迁移
+ * **Features**:
+ * - Persistent data storage, unless user manually clears browser data
+ * - Data shared across all same-origin tabs and windows
+ * - Storage limit typically 5-10MB
+ * - Can only store strings, automatically performs JSON serialization/deserialization
+ * - Supports Schema validation and data migration
  *
- * **注意**：
- * - 不支持加密（浏览器环境建议使用其他加密机制）
- * - localStorage 是同步 API，但通常操作很快
- * - 在隐私模式（无痕模式）下，localStorage 可能被禁用
- * - watch 功能暂不可用（需要在浏览器环境中直接使用 storage 事件）
+ * **Note**:
+ * - Does not support encryption (recommend using other encryption mechanisms in browser environment)
+ * - localStorage is synchronous API, but operations are usually fast
+ * - localStorage may be disabled in private mode (incognito mode)
+ * - watch functionality not yet available (need to use storage events directly in browser environment)
  *
  * @example
  * ```ts
  * import { LocalStorageLive } from './storage'
  * import { Schema } from '@effect/schema'
  *
- * // 定义配置类型
+ * // Define configuration type
  * interface Config {
  *   theme: 'light' | 'dark'
  *   fontSize: number
@@ -116,14 +112,14 @@ const getLocalStorage = (): Effect.Effect<WebStorage, ConfigError> => {
  *   fontSize: Schema.Number,
  * })
  *
- * // 创建 Layer
+ * // Create Layer
  * const storageLayer = LocalStorageLive<Config>({
  *   storageKey: 'my-app-config',
  *   schema: ConfigSchema,
  *   configName: 'my-app',
  * })
  *
- * // 使用
+ * // Use
  * const program = Effect.gen(function* () {
  *   const storage = yield* StorageTag
  *   const config = yield* storage.load(
@@ -141,11 +137,11 @@ const getLocalStorage = (): Effect.Effect<WebStorage, ConfigError> => {
  */
 
 /**
- * 创建 LocalStorage 存储服务的 Layer
+ * Create LocalStorage storage service Layer
  *
- * @template T - 配置类型
- * @param options - 配置选项
- * @returns 存储服务的 Layer
+ * @template T - Configuration type
+ * @param options - Configuration options
+ * @returns Layer for storage service
  *
  * @example
  * ```ts

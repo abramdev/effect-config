@@ -2,12 +2,12 @@ import * as Effect from 'effect/Effect'
 import { JsonParseError, JsonSerializeError } from './errors'
 
 /**
- * 安全的 JSON 解析（带 Effect 包装）
+ * Safe JSON parsing (with Effect wrapping)
  *
- * @template T - 解析后的类型
- * @param content - JSON 字符串内容
- * @param errorContext - 错误上下文描述
- * @returns 解析结果的 Effect
+ * @template T - Parsed type
+ * @param content - JSON string content
+ * @param errorContext - Error context description
+ * @returns Effect of parsed result
  */
 export const jsonParse = <T = unknown>(
   content: string,
@@ -17,20 +17,20 @@ export const jsonParse = <T = unknown>(
     try: () => JSON.parse(content) as T,
     catch: (error) =>
       new JsonParseError({
-        message: `${errorContext ? `${errorContext}: ` : ''}解析失败: ${error}`,
+        message: `${errorContext ? `${errorContext}: ` : ''}Parse failed: ${error}`,
         content: content.substring(0, 200),
         cause: error,
       }),
   })
 
 /**
- * 安全的 JSON 序列化（带 Effect 包装）
+ * Safe JSON serialization (with Effect wrapping)
  *
- * @template T - 要序列化的数据类型
- * @param data - 要序列化的数据
- * @param errorContext - 错误上下文描述
- * @param indent - 缩进空格数（美化输出）
- * @returns JSON 字符串的 Effect
+ * @template T - Data type to serialize
+ * @param data - Data to serialize
+ * @param errorContext - Error context description
+ * @param indent - Number of spaces for indentation (pretty print)
+ * @returns Effect of JSON string
  */
 export const jsonSerialize = <T>(
   data: T,
@@ -41,28 +41,28 @@ export const jsonSerialize = <T>(
     try: () => JSON.stringify(data, null, indent),
     catch: (error) =>
       new JsonSerializeError({
-        message: `${errorContext ? `${errorContext}: ` : ''}序列化失败: ${error}`,
+        message: `${errorContext ? `${errorContext}: ` : ''}Serialize failed: ${error}`,
         data,
         cause: error,
       }),
   })
 
 /**
- * 安全的 JSON 字符串解析（无类型断言）
+ * Safe JSON string parsing (without type assertion)
  *
- * @param content - JSON 字符串内容
- * @returns 解析后的字符串 Effect
+ * @param content - JSON string content
+ * @returns Effect of parsed string
  */
 export const parseJsonString = (content: string): Effect.Effect<string, JsonParseError> =>
-  jsonParse<string>(content, '解析配置失败')
+  jsonParse<string>(content, 'Failed to parse configuration')
 
 /**
- * 安全的 JSON 对象解析
+ * Safe JSON object parsing
  *
- * @template T - 对象类型
- * @param content - JSON 字符串内容
- * @returns 解析后的对象 Effect
+ * @template T - Object type
+ * @param content - JSON string content
+ * @returns Effect of parsed object
  */
 export const parseJsonObject = <T extends Record<string, unknown> = Record<string, unknown>>(
   content: string,
-): Effect.Effect<T, JsonParseError> => jsonParse<T>(content, '解析配置失败')
+): Effect.Effect<T, JsonParseError> => jsonParse<T>(content, 'Failed to parse configuration')

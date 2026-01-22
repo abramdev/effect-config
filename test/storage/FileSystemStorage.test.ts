@@ -1,5 +1,5 @@
 import * as Effect from 'effect/Effect'
-import { describe, it, expect, afterEach } from 'bun:test'
+import { describe, it, expect, afterEach } from 'vitest'
 
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 

@@ -1,17 +1,13 @@
-import { describe, it, expect, afterEach } from 'bun:test'
+import { describe, it, expect, afterEach } from 'vitest'
 import * as Effect from 'effect/Effect'
-import * as Schema from 'effect/Schema'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 
 import { isFlatValue, writeFileAtomic, writeFileAtomicWithDedup, getConfigPath } from '../src/file'
-import { FileReadError, FileWriteError } from '../src/errors'
 
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import * as crypto from 'node:crypto'
-import { deriveKey, encrypt, decrypt } from '../src/crypto'
 
 // Tracks temporary directories for cleanup.
 const tempDirs: string[] = []
@@ -32,14 +28,14 @@ afterEach(async () => {
 })
 
 describe('isFlatValue', () => {
-  it('应该返回 true 对于基本类型', () => {
+  it('should return true for primitive types', () => {
     expect(isFlatValue('string')).toBe(true)
     expect(isFlatValue(123)).toBe(true)
     expect(isFlatValue(true)).toBe(true)
     expect(isFlatValue(null)).toBe(true)
   })
 
-  it('应该返回 true 对于扁平数组', () => {
+  it('should return true for flat arrays', () => {
     expect(isFlatValue([1, 2, 3])).toBe(true)
     expect(isFlatValue(['a', 'b', 'c'])).toBe(true)
     expect(isFlatValue([true, false, null])).toBe(true)
@@ -51,16 +47,16 @@ describe('isFlatValue', () => {
     ).toBe(true)
   })
 
-  it('应该返回 false 对于嵌套对象', () => {
+  it('should return false for nested objects', () => {
     expect(isFlatValue({ a: 1 })).toBe(false)
     expect(isFlatValue({ nested: { a: 1 } })).toBe(false)
   })
 
-  it('应该返回 false 对于混合类型数组（包含对象）', () => {
+  it('should return false for arrays with mixed types (containing objects)', () => {
     expect(isFlatValue([1, { a: 2 }, 3])).toBe(false)
   })
 
-  it('应该正确处理嵌套数组', () => {
+  it('should handle nested arrays correctly', () => {
     expect(isFlatValue([])).toBe(true)
     expect(isFlatValue([[[1]]])).toBe(true)
     expect(isFlatValue([1, [2], [[3]]])).toBe(true)

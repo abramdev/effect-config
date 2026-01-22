@@ -8,37 +8,35 @@ import * as Layer from 'effect/Layer'
 import { StorageTag } from '../types'
 
 /**
- * 内存存储实现
+ * In-memory storage implementation
  *
- * 使用内存作为配置存储后端。
+ * Uses memory as configuration storage backend.
  *
- * **注意**：
- * - 数据仅保存在内存中，进程退出后会丢失
- * - 不支持文件监听（watch 方法返回空 Stream）
- * - 不需要任何外部依赖
- * - 适合测试或临时配置场景
+ * **Note**:
+ * - Data is only stored in memory and will be lost after process exits
+ * - Does not support file watching (watch method returns empty Stream)
+ * - No external dependencies required
+ * - Suitable for testing or temporary configuration scenarios
  */
 export class MemoryStorage<T extends Record<string, unknown>> implements Storage<T> {
-  private internalConfig: T
+  private internalConfig: Partial<T>
 
   /**
-   * 创建内存存储实例
-   *
-   * @param initialConfig - 初始配置值（可选）
+   * Create in-memory storage instance
    */
-  constructor(initialConfig?: T) {
-    this.internalConfig = (initialConfig ?? {}) as T
+  constructor() {
+    this.internalConfig = {}
   }
 
   /**
-   * 从内存加载配置
+   * Load configuration from memory
    *
-   * 直接返回内部存储的配置值。
+   * Directly returns internally stored configuration values.
    *
-   * @param defaults - 默认配置值，当内部配置为空时使用
-   * @param schema - 可选的配置验证 Schema
-   * @param options - 配置选项
-   * @returns 内部存储的配置数据
+   * @param defaults - Default configuration values, used when internal config is empty
+   * @param schema - Optional configuration validation Schema
+   * @param options - Configuration options
+   * @returns Internally stored configuration data
    */
   readonly load = (
     defaults: T,
@@ -60,13 +58,13 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
   }
 
   /**
-   * 保存配置到内存
+   * Save configuration to memory
    *
-   * 直接更新内部存储的配置值。
+   * Directly updates internally stored configuration values.
    *
-   * @param config - 要保存的配置对象
-   * @param options - 配置选项
-   * @returns 保存操作完成后的 Effect
+   * @param config - Configuration object to save
+   * @param options - Configuration options
+   * @returns Effect after save operation completes
    */
   readonly save = (config: T, _options?: ConfigOptions<T>): Effect.Effect<void, never> =>
     Effect.sync(() => {
@@ -74,11 +72,11 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
     })
 
   /**
-   * 监听配置变更
+   * Watch for configuration changes
    *
-   * **注意**：内存存储不支持文件监听，此方法返回空 Stream。
+   * **Note**: In-memory storage does not support file watching, this method returns empty Stream.
    *
-   * @returns 空的变更事件 Stream
+   * @returns Empty change event Stream
    */
   readonly watch = (): Stream.Stream<never, never, never> => {
     return Stream.empty
@@ -86,20 +84,20 @@ export class MemoryStorage<T extends Record<string, unknown>> implements Storage
 }
 
 /**
- * 内存存储服务的 Layer
+ * Layer for in-memory storage service
  *
- * @template T - 配置类型
- * @param initialConfig - 初始配置值（可选）
- * @returns 存储服务的 Layer
+ * @template T - Configuration type
+ * @returns Layer for storage service
  */
-export const MemoryStorageLive = <T extends Record<string, unknown>>(
-  initialConfig?: T,
-): Layer.Layer<StorageTag, never, never> =>
+export const MemoryStorageLive = <T extends Record<string, unknown>>(): Layer.Layer<
+  StorageTag,
+  never,
+  never
+> =>
   Layer.effect(
     StorageTag,
     Effect.sync(() => {
-      // 复用单一内存存储实例，避免状态丢失。
-      const storage = new MemoryStorage(initialConfig)
+      const storage = new MemoryStorage<T>()
       return {
         _tag: 'Storage' as const,
         load: (defaults, schema, options) => storage.load(defaults, schema, options as any),

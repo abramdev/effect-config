@@ -1,16 +1,16 @@
 /**
- * 高级用法示例 5: 自定义序列化
+ * Advanced Usage Example 5: Custom Serialization
  *
- * 展示如何使用自定义的序列化和反序列化函数
+ * Shows how to use custom serialization and deserialization functions
  *
- * 注意：此示例使用 MemoryStorage（内存存储），数据不会持久化到文件。
- * 实际项目中请使用 FileSystemStorage 进行持久化存储。
+ * Note: This example uses MemoryStorage, data will not be persisted to file.
+ * In actual projects, use FileSystemStorage for persistent storage.
  */
 
 import { MemoryStorage, StorageTag, makeConfigService } from '../../src/index.ts'
 import * as Effect from 'effect/Effect'
 
-// 示例 1: 格式化的 JSON（Pretty Print）
+// Example 1: Formatted JSON (Pretty Print)
 const storage1 = new MemoryStorage()
 
 const prettyJsonSerialization = makeConfigService({
@@ -18,7 +18,7 @@ const prettyJsonSerialization = makeConfigService({
   deserialize: (data) =>
     Effect.try({
       try: () => JSON.parse(data),
-      catch: (error) => new Error(`解析失败: ${String(error)}`),
+      catch: (error) => new Error(`Parse failed: ${String(error)}`),
     }),
   defaults: {
     name: 'MyApp',
@@ -27,36 +27,35 @@ const prettyJsonSerialization = makeConfigService({
       fontSize: 14,
       wordWrap: true,
     },
-  },
-}).pipe(
+  }).pipe(
   Effect.provideService(StorageTag, storage1),
-  Effect.scoped,
-  Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 5a: 格式化的 JSON ===\n')
+    Effect.scoped,
+    Effect.flatMap((config) => Effect.gen(function* () {
+      console.log('=== Advanced Example 5a: Formatted JSON ===\n')
 
-    console.log('1. 设置配置...')
-    yield* config.set('name', 'PrettyApp')
-    yield* config.set('theme', 'light')
-    yield* config.set('settings.fontSize', 16)
-    console.log('✓ 配置已保存（格式化的 JSON）\n')
+      console.log('1. Set configuration...')
+      yield* config.set('name', 'PrettyApp')
+      yield* config.set('theme', 'light')
+      yield* config.set('settings.fontSize', 16)
+      console.log('✓ Configuration saved (formatted JSON)\n')
 
-    console.log('提示: 在实际项目中，配置文件会包含格式化的、易读的 JSON\n')
+      console.log('Note: In actual projects, config files will contain formatted, readable JSON\n')
 
-    const name = yield* config.get('name')
-    console.log(`2. 读取配置: name = ${name.value}\n`)
-  })),
+      const name = yield* config.get('name')
+      console.log(`2. Read configuration: name = ${name.value}\n`)
+    })),
 )
 
-// 示例 2: 带注释的 JSON（自定义格式）
+// Example 2: JSON with Comments (Custom Format)
 const storage2 = new MemoryStorage()
 
 const commentedJsonSerialization = makeConfigService({
   serialize: (data: Record<string, unknown>) =>
     Effect.succeed(
       [
-        '// MyApp 配置文件',
-        '// 最后修改时间: ' + new Date().toISOString(),
-        '// 警告: 请谨慎修改此文件',
+        '// MyApp Configuration File',
+        '// Last Modified: ' + new Date().toISOString(),
+        '// WARNING: Please modify this file with caution',
         '',
         JSON.stringify(data, null, 2),
       ].join('\n'),
@@ -70,7 +69,7 @@ const commentedJsonSerialization = makeConfigService({
         )
         return JSON.parse(jsonLines.join('\n'))
       },
-      catch: (error) => new Error(`解析失败: ${String(error)}`),
+      catch: (error) => new Error(`Parse failed: ${String(error)}`),
     }),
   defaults: {
     theme: 'dark',
@@ -80,21 +79,21 @@ const commentedJsonSerialization = makeConfigService({
   Effect.provideService(StorageTag, storage2),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 5b: 带注释的配置文件 ===\n')
+      console.log('=== Advanced Example 5b: JSON with Comments ===\n')
 
-    console.log('1. 设置配置...')
-    yield* config.set('theme', 'light')
-    yield* config.set('language', 'en-US')
-    console.log('✓ 配置已保存（带注释）\n')
+      console.log('1. Set configuration...')
+      yield* config.set('theme', 'light')
+      yield* config.set('language', 'en-US')
+      console.log('✓ Configuration saved (with comments)\n')
 
-    console.log('提示: 在实际项目中，配置文件顶部会有注释\n')
+      console.log('Note: In actual projects, config files will have comments at the top\n')
 
-    const theme = yield* config.get('theme')
-    console.log(`2. 读取配置: theme = ${theme.value}\n`)
-  })),
+      const theme = yield* config.get('theme')
+      console.log(`2. Read configuration: theme = ${theme.value}\n`)
+    })),
 )
 
-// 示例 3: Base64 编码的配置
+// Example 3: Base64 Encoded Configuration
 const storage3 = new MemoryStorage()
 
 const base64Serialization = makeConfigService({
@@ -105,7 +104,7 @@ const base64Serialization = makeConfigService({
   deserialize: (data) =>
     Effect.try({
       try: () => JSON.parse(atob(data)),
-      catch: (error) => new Error(`Base64 解码失败: ${String(error)}`),
+      catch: (error) => new Error(`Base64 decode failed: ${String(error)}`),
     }),
   defaults: {
     secret: 'my-secret-data',
@@ -115,32 +114,32 @@ const base64Serialization = makeConfigService({
   Effect.provideService(StorageTag, storage3),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 5c: Base64 编码的配置 ===\n')
+      console.log('=== Advanced Example 5c: Base64 Encoded Configuration ===\n')
 
-    console.log('1. 设置配置...')
-    yield* config.set('secret', 'updated-secret')
-    yield* config.set('token', 'updated-token')
-    console.log('✓ 配置已保存（Base64 编码）\n')
+      console.log('1. Set configuration...')
+      yield* config.set('secret', 'updated-secret')
+      yield* config.set('token', 'updated-token')
+      console.log('✓ Configuration saved (Base64 encoded)\n')
 
-    console.log('提示: 在实际项目中，配置文件会包含 Base64 编码的内容\n')
+      console.log('Note: In actual projects, config files will contain Base64 encoded content\n')
 
-    const secret = yield* config.get('secret')
-    console.log(`2. 读取配置: secret = ${secret.value}\n`)
-  })),
+      const secret = yield* config.get('secret')
+      console.log(`2. Read configuration: secret = ${secret.value}\n`)
+    })),
 )
 
-// 示例 4: 压缩的 JSON（使用简单的压缩模拟）
+// Example 4: Compressed JSON (Using Simple Compression)
 const storage4 = new MemoryStorage()
 
 const compressedSerialization = makeConfigService({
   serialize: (data: Record<string, unknown>) =>
     Effect.succeed(
-      JSON.stringify(data).replace(/\s+/g, ''), // 移除所有空格
+      JSON.stringify(data).replace(/\s+/g, ''), // Remove all whitespace
     ),
   deserialize: (text: string) =>
     Effect.try({
       try: () => JSON.parse(text),
-      catch: (error) => new Error(`解压失败: ${String(error)}`),
+      catch: (error) => new Error(`Decompression failed: ${String(error)}`),
     }),
   defaults: {
     data1: 'value1',
@@ -151,19 +150,19 @@ const compressedSerialization = makeConfigService({
   Effect.provideService(StorageTag, storage4),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 5d: 简化的压缩配置 ===\n')
+      console.log('=== Advanced Example 5d: Simple Compressed Configuration ===\n')
 
-    console.log('1. 设置配置...')
-    yield* config.set('data1', 'compressed-data1')
-    yield* config.set('data2', 'compressed-data2')
-    console.log('✓ 配置已保存（压缩格式）\n')
+      console.log('1. Set configuration...')
+      yield* config.set('data1', 'compressed-data1')
+      yield* config.set('data2', 'compressed-data2')
+      console.log('✓ Configuration saved (compressed format)\n')
 
-    const data1 = yield* config.get('data1')
-    console.log(`2. 读取配置: data1 = ${data1.value}\n`)
-  })),
+      const data1 = yield* config.get('data1')
+      console.log(`2. Read configuration: data1 = ${data1.value}\n`)
+    })),
 )
 
-// 运行所有示例
+// Run all examples
 const program = Effect.gen(function* () {
   yield* prettyJsonSerialization
   yield* Effect.sleep('500 millis')

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
@@ -8,7 +8,10 @@ import {
   BrowserStorageUnavailableError,
   BrowserStorageQuotaExceededError,
   BrowserStorageAccessDeniedError,
+  type ConfigError,
 } from '../../src/errors'
+
+import { expectSome } from '../../test/test-utils'
 
 // Mock sessionStorage
 class MockSessionStorage {
@@ -134,7 +137,7 @@ describe('SessionStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({
         wizardStep: 2,
@@ -158,7 +161,7 @@ describe('SessionStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({
         wizardStep: 0,
@@ -186,7 +189,7 @@ describe('SessionStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({
         wizardStep: 1,
@@ -208,12 +211,12 @@ describe('SessionStorage', () => {
         yield* storage.save({ wizardStep: 1 } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageUnavailableError)
-        expect(result.left.storageType).toBe('sessionStorage')
+        expect((result.left as any).storageType).toBe('sessionStorage')
       }
     })
 
@@ -229,12 +232,12 @@ describe('SessionStorage', () => {
         yield* storage.save({ wizardStep: 1 } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageQuotaExceededError)
-        expect(result.left.storageType).toBe('sessionStorage')
+        expect((result.left as any).storageType).toBe('sessionStorage')
       }
     })
 
@@ -250,12 +253,12 @@ describe('SessionStorage', () => {
         yield* storage.save({ wizardStep: 1 } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageAccessDeniedError)
-        expect(result.left.storageType).toBe('sessionStorage')
+        expect((result.left as any).storageType).toBe('sessionStorage')
       }
     })
   })
@@ -293,7 +296,7 @@ describe('SessionStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({
         wizardStep: 3,

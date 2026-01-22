@@ -1,10 +1,10 @@
 /**
- * 高级用法示例 3: 加密
+ * Advanced Usage Example 3: Encryption
  *
- * 展示如何使用全文件加密和字段级加密
+ * Shows how to use full file encryption and field-level encryption
  *
- * 注意：此示例使用 MemoryStorage（内存存储），数据不会持久化到文件。
- * 实际项目中请使用 FileSystemStorage 进行持久化存储。
+ * Note: This example uses MemoryStorage, data will not be persisted to file.
+ * In actual projects, use FileSystemStorage for persistent storage.
  */
 
 import {
@@ -16,27 +16,27 @@ import {
 import { Schema } from '@effect/schema'
 import * as Effect from 'effect/Effect'
 
-// 创建内存存储实例
+// Create in-memory storage instances
 const storage1 = new MemoryStorage()
 const storage2 = new MemoryStorage()
 const storage3 = new MemoryStorage()
 
-// 示例 1: 全文件加密
+// Example 1: Full file encryption
 const fullFileEncryption = makeConfigService({
-  encryptionKey: 'my-secret-key-123456', // 或者使用 32 字节的 Uint8Array
+  encryptionKey: 'my-secret-key-123456', // Or use 32-byte Uint8Array
 }).pipe(
   Effect.provideService(StorageTag, storage1),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 3a: 全文件加密 ===\n')
+    console.log('=== Advanced Example 3a: Full File Encryption ===\n')
 
-    console.log('1. 设置敏感配置...')
+    console.log('1. Set sensitive configuration...')
     yield* config.set('apiKey', 'sk-1234567890abcdef')
     yield* config.set('apiSecret', 'secret-key-here')
     yield* config.set('database.password', 'db-password-123')
-    console.log('✓ 配置已加密并保存\n')
+    console.log('✓ Configuration encrypted and saved\n')
 
-    console.log('2. 读取配置（自动解密）...')
+    console.log('2. Read configuration (auto decrypt)...')
     const apiKey = yield* config.get('apiKey')
     const apiSecret = yield* config.get('apiSecret')
     const dbPassword = yield* config.get('database.password')
@@ -44,11 +44,11 @@ const fullFileEncryption = makeConfigService({
     console.log(`apiSecret: ${apiSecret.value}`)
     console.log(`database.password: ${dbPassword.value}\n`)
 
-    console.log('提示: 在实际项目中，打开配置文件你会看到整个文件内容都是加密的\n')
-  })),
+    console.log('3. Note: In actual projects, opening the config file will show entire content is encrypted\n')
+  }),
 )
 
-// 示例 2: 字段级加密
+// Example 2: Field-level encryption
 const SecureAppSchema = Schema.Struct({
   theme: Schema.String,
   language: Schema.String,
@@ -64,6 +64,7 @@ const SecureAppSchema = Schema.Struct({
     password: Schema.String.annotations({
       [SENSITIVE_FIELD]: true,
       title: 'Database Password',
+      description: 'Database password',
     }),
   }),
   tokens: Schema.Array(
@@ -94,51 +95,49 @@ const fieldLevelEncryption = makeConfigService({
   Effect.provideService(StorageTag, storage2),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 3b: 字段级加密 ===\n')
+    console.log('=== Advanced Example 3b: Field-level Encryption ===\n')
 
-    console.log('1. 设置配置（敏感字段自动加密）...')
-    yield* config.set('theme', 'light') // 明文
-    yield* config.set('apiKey', 'sk-abcdef123456') // 加密
-    yield* config.set('database.password', 'secure-password') // 加密
-    yield* config.set('tokens', ['token1', 'token2', 'token3']) // 加密（数组）
-    console.log('✓ 配置已保存\n')
+    console.log('1. Set configuration with auto-encryption (sensitive fields)...')
+    yield* config.set('theme', 'light') // Plain text
+    yield* config.set('apiKey', 'sk-abcdef123456') // Encrypted
+    yield* config.set('database.password', 'secure-password') // Encrypted
+    yield* config.set('tokens', ['token1', 'token2', 'token3']) // Encrypted array
+    console.log('✓ Configuration saved with auto-encryption\n')
 
-    console.log('2. 读取配置（敏感字段自动解密）...')
+    console.log('2. Read configuration (sensitive fields auto-decrypt)...')
     const theme = yield* config.get('theme')
     const apiKey = yield* config.get('apiKey')
     const dbPassword = yield* config.get('database.password')
     const tokens = yield* config.get('tokens')
-    console.log(`theme: ${theme.value} (明文)`)
-    console.log(`apiKey: ${apiKey.value} (加密)`)
-    console.log(`database.password: ${dbPassword.value} (加密)`)
-    console.log(`tokens: ${JSON.stringify(tokens.value)} (加密)\n`)
+    console.log(`theme: ${theme.value} (plain text)`)
+    console.log(`apiKey: ${apiKey.value} (encrypted)`)
+    console.log(`database.password: ${dbPassword.value} (encrypted)`)
+    console.log(`tokens: ${JSON.stringify(tokens.value)} (encrypted)\n`)
 
-    console.log('提示: 在实际项目中，打开配置文件你会看到:')
-    console.log('- theme, language, database.host, database.port 等是明文')
-    console.log('- apiKey, database.password, tokens 在 _encrypted 对象中')
-    console.log('- 包含 _signature 和 _signatureSalt 用于完整性验证\n')
-  })),
+    console.log('3. Note: In actual projects, opening the config file you will see:')
+    console.log('- theme, language, database.host, database.port, etc. are plain text')
+    console.log('- apiKey, database.password, tokens are in _encrypted object with _signature and _signatureSalt for integrity verification\n')
+  }),
 )
 
-// 示例 3: 使用 Uint8Array 密钥
+// Example 3: Use Uint8Array key
 const byteArrayKey = makeConfigService({
   encryptionKey: new Uint8Array(Array.from({ length: 32 }, (_, i) => i)),
 }).pipe(
   Effect.provideService(StorageTag, storage3),
   Effect.scoped,
   Effect.flatMap((config) => Effect.gen(function* () {
-    console.log('=== 高级示例 3c: 使用 Uint8Array 密钥 ===\n')
+    console.log('=== Advanced Example 3c: Uint8Array Key ===\n')
 
-    console.log('1. 使用 Uint8Array 密钥加密...')
+    console.log('1. Use Uint8Array key for encryption...')
     yield* config.set('secret', 'very-secret-data')
-    console.log('✓ 配置已加密并保存\n')
+    console.log('✓ Configuration encrypted and saved\n')
 
-    const secret = yield* config.get('secret')
-    console.log(`2. 读取数据: ${secret.value}\n`)
-  })),
+    console.log('2. Read data: ${config.get('secret').value}\n')
+  }),
 )
 
-// 运行所有示例
+// Run all examples
 const program = Effect.gen(function* () {
   yield* fullFileEncryption
   yield* Effect.sleep('500 millis')

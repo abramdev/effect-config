@@ -13,13 +13,13 @@ import {
 import { isFlatValue } from './file'
 
 /**
- * 验证配置的扁平结构
+ * Validates the flat structure of the configuration
  *
- * 检查配置中的所有值是否为扁平结构（基本类型、null 或数组）
- * 如果发现多个无效字段，会收集所有错误并一次性报告
+ * Checks if all values in the configuration are flat structures (primitive types, null, or arrays)
+ * If multiple invalid fields are found, collects all errors and reports them at once
  *
- * @param config - 要验证的配置对象
- * @returns 验证结果的 Effect，失败时返回 ConfigValidationErrors
+ * @param config - The configuration object to validate
+ * @returns Effect of validation result, returns ConfigValidationErrors on failure
  */
 export const validateFlatStructure = (
   config: Record<string, unknown>,
@@ -34,7 +34,7 @@ export const validateFlatStructure = (
     const [key, value] = invalidEntries[0]
     return Effect.fail(
       new ConfigValidationError({
-        message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+        message: `Configuration item "${key}" must be flat (primitive types, null, or arrays), nested objects are not supported`,
         key,
         value,
         cause: undefined,
@@ -45,22 +45,22 @@ export const validateFlatStructure = (
   const errors = invalidEntries.map(([key, value]) => ({
     key,
     value,
-    message: `配置项 "${key}" 的值必须是扁平结构（基本类型、null 或数组），不支持嵌套对象`,
+    message: `Configuration item "${key}" must be flat (primitive types, null, or arrays), nested objects are not supported`,
   }))
 
   return Effect.fail(
     new ConfigValidationErrors({
       errors,
-      message: `发现 ${errors.length} 个配置项不符合扁平结构要求`,
+      message: `Found ${errors.length} configuration items that do not meet the flat structure requirement`,
     }),
   )
 }
 
 /**
- * 获取值的实际类型描述
+ * Gets the actual type description of a value
  *
- * @param value - 要检查的值
- * @returns 实际类型描述
+ * @param value - The value to check
+ * @returns Actual type description
  */
 const getActualType = (value: unknown): string => {
   if (value === null) {
@@ -75,27 +75,27 @@ const getActualType = (value: unknown): string => {
 }
 
 /**
- * 从 Schema 推导期望类型描述
+ * Derives expected type description from Schema
  *
- * @param schema - 用于验证的 Schema
- * @param expectedType - 可选的类型描述覆盖
- * @returns 期望类型描述
+ * @param schema - The Schema used for validation
+ * @param expectedType - Optional type description override
+ * @returns Expected type description
  */
 const getExpectedType = <A>(schema: Schema.Schema<A>, expectedType?: string): string => {
   return expectedType ?? schema.ast._tag
 }
 
 /**
- * 验证配置值的类型
+ * Validates the type of configuration values
  *
- * 使用 Schema 对指定值进行类型验证
+ * Performs type validation on the specified value using Schema
  *
- * @template A - Schema 解码后的类型
- * @param key - 配置键
- * @param value - 配置值
- * @param schema - 用于验证的 Schema
- * @param expectedType - 可选的期望类型描述（用于错误提示）
- * @returns 验证结果的 Effect，失败时返回 TypeValidationError
+ * @template A - The type decoded by Schema
+ * @param key - Configuration key
+ * @param value - Configuration value
+ * @param schema - The Schema used for validation
+ * @param expectedType - Optional expected type description (for error messages)
+ * @returns Effect of validation result, returns TypeValidationError on failure
  */
 export const validateType = <A>(
   key: string,
@@ -111,7 +111,7 @@ export const validateType = <A>(
     Effect.mapError(
       (error) =>
         new TypeValidationError({
-          message: `配置项 "${key}" 的类型应为 ${expectedTypeLabel}，实际为 ${actualType}`,
+          message: `Configuration item "${key}" expected type ${expectedTypeLabel}, but got ${actualType}`,
           key,
           expectedType: expectedTypeLabel,
           actualValue: value,
@@ -122,12 +122,12 @@ export const validateType = <A>(
 }
 
 /**
- * 批量验证配置类型
+ * Batch validates configuration types
  *
- * 使用 Schema 验证多个配置项的类型，收集所有错误
+ * Validates multiple configuration item types using Schema, collecting all errors
  *
- * @param validations - 验证规则数组，每个规则包含 key、value 和 schema
- * @returns 验证结果的 Effect，失败时返回 ConfigValidationErrors
+ * @param validations - Array of validation rules, each containing key, value, and schema
+ * @returns Effect of validation result, returns ConfigValidationErrors on failure
  */
 export const validateTypes = (
   validations: Array<{
@@ -162,7 +162,7 @@ export const validateTypes = (
       return yield* Effect.fail(
         new ConfigValidationErrors({
           errors,
-          message: `发现 ${errors.length} 个配置项类型验证失败`,
+          message: `Found ${errors.length} configuration items with type validation failures`,
         }),
       )
     }
@@ -172,13 +172,13 @@ export const validateTypes = (
 }
 
 /**
- * 验证必填字段
+ * Validates required fields
  *
- * 检查指定的键是否存在于配置中且值不为 undefined
+ * Checks if specified keys exist in the configuration and values are not undefined
  *
- * @param config - 配置对象
- * @param requiredKeys - 必填字段的键数组
- * @returns 验证结果的 Effect，失败时返回 ConfigValidationErrors
+ * @param config - Configuration object
+ * @param requiredKeys - Array of required field keys
+ * @returns Effect of validation result, returns ConfigValidationErrors on failure
  */
 export const validateRequiredFields = (
   config: Record<string, unknown>,
@@ -195,7 +195,7 @@ export const validateRequiredFields = (
       errors.push({
         key,
         value: config[key],
-        message: `必填字段 "${key}" 缺失或值为 undefined`,
+        message: `Required field "${key}" is missing or has value undefined`,
       })
     }
   }
@@ -218,23 +218,23 @@ export const validateRequiredFields = (
   return Effect.fail(
     new ConfigValidationErrors({
       errors,
-      message: `发现 ${errors.length} 个必填字段缺失`,
+      message: `Found ${errors.length} missing required fields`,
     }),
   )
 }
 
 // ============================================================================
-// 配置序列化/反序列化验证
+// Configuration serialization/deserialization validation
 // ============================================================================
 
 /**
- * 验证配置（保存前）
+ * Validates configuration (before save)
  *
- * @template T - 配置类型
- * @param config - 要验证的配置
- * @param schema - 可选的 Schema
- * @param configPath - 配置文件路径（用于错误信息）
- * @returns 验证后的配置 Effect
+ * @template T - Configuration type
+ * @param config - The configuration to validate
+ * @param schema - Optional Schema
+ * @param configPath - Configuration file path (for error messages)
+ * @returns Effect of validated configuration
  */
 export const validateConfigForSave = <T>(
   config: T,
@@ -249,7 +249,7 @@ export const validateConfigForSave = <T>(
     Effect.mapError(
       (error) =>
         new JsonSerializeError({
-          message: `配置验证失败${configPath ? ` [${configPath}]` : ''}: ${error}`,
+          message: `Configuration validation failed${configPath ? ` [${configPath}]` : ''}: ${error}`,
           data: config,
           cause: error,
         }),
@@ -258,12 +258,12 @@ export const validateConfigForSave = <T>(
 }
 
 /**
- * 解码配置（加载后）
+ * Decodes configuration (after load)
  *
- * @template T - 配置类型
- * @param config - 要解码的配置
- * @param schema - 可选的 Schema
- * @returns 解码后的配置 Effect
+ * @template T - Configuration type
+ * @param config - Configuration to decode
+ * @param schema - Optional Schema
+ * @returns Effect containing the decoded configuration
  */
 export const decodeConfigAfterLoad = <T>(
   config: T,

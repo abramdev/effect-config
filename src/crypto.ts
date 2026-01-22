@@ -5,21 +5,21 @@ import * as Redacted from 'effect/Redacted'
 import { EncryptionKeyError, EncryptionFormatError, EncryptionOperationError } from './errors'
 
 // ============================================================================
-// 加密模式检测
+// Encryption Mode Detection
 // ============================================================================
 
 /**
- * 加密模式类型
+ * Encryption mode type
  */
 export type EncryptionMode = 'none' | 'full' | 'field'
 
 /**
- * 检测加密模式
+ * Detect encryption mode
  *
- * 通过检查 `_encrypted` 字段的类型来判断加密模式。
+ * Determines encryption mode by checking the type of the `_encrypted` field.
  *
- * @param data - 包含加密数据的对象
- * @returns 加密模式：'full'（全量加密）、'field'（字段级加密）或 'none'（无加密）
+ * @param data - Object containing encrypted data
+ * @returns Encryption mode: 'full' (full encryption), 'field' (field-level encryption), or 'none' (no encryption)
  */
 export const detectEncryptionMode = (data: Record<string, unknown>): EncryptionMode => {
   const encryptedValue = data['_encrypted']
@@ -40,17 +40,17 @@ export const detectEncryptionMode = (data: Record<string, unknown>): EncryptionM
 }
 
 // ============================================================================
-// 版本和加密容器辅助函数
+// Version and Encryption Container Helper Functions
 // ============================================================================
 
 /**
- * 添加版本字段到数据对象
+ * Add version field to data object
  *
- * @template T - 对象类型
- * @param data - 原始数据对象
- * @param configVersion - 配置版本号
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 带有版本字段的对象
+ * @template T - Object type
+ * @param data - Original data object
+ * @param configVersion - Configuration version number
+ * @param versionField - Version field name (default: '_version')
+ * @returns Object with version field
  */
 export const addVersionToData = <T extends Record<string, unknown>>(
   data: T,
@@ -64,12 +64,12 @@ export const addVersionToData = <T extends Record<string, unknown>>(
 }
 
 /**
- * 创建全量加密容器
+ * Create full encryption container
  *
- * @param encrypted - 加密后的数据
- * @param config - 原始配置对象
- * @param options - 选项
- * @returns 包含加密数据和版本字段的容器对象
+ * @param encrypted - Encrypted data
+ * @param config - Original configuration object
+ * @param options - Options
+ * @returns Container object with encrypted data and version field
  */
 export const createFullEncryptionContainer = (
   encrypted: string,
@@ -83,12 +83,12 @@ export const createFullEncryptionContainer = (
 }
 
 /**
- * 创建字段级加密容器
+ * Create field-level encryption container
  *
- * @param encryptedData - 加密后的字段数据
- * @param config - 原始配置对象
- * @param options - 选项
- * @returns 包含加密字段和版本字段的容器对象
+ * @param encryptedData - Encrypted field data
+ * @param config - Original configuration object
+ * @param options - Options
+ * @returns Container object with encrypted fields and version field
  */
 export const createFieldEncryptionContainer = (
   encryptedData: Record<string, unknown>,
@@ -102,32 +102,32 @@ export const createFieldEncryptionContainer = (
 }
 
 // ============================================================================
-// 密钥派生和加密/解密
+// Key Derivation and Encryption/Decryption
 // ============================================================================
 
-// 盐值长度（字节）
+// Salt length (bytes)
 const SALT_LENGTH = 16
-// 密钥长度（字节）
+// Key length (bytes)
 const KEY_LENGTH = 32
-// PBKDF2 迭代次数
+// PBKDF2 iterations
 const PBKDF2_ITERATIONS = 100000
 
 /**
- * 派生加密密钥
+ * Derive encryption key
  *
- * 从字符串或 Uint8Array 派生用于 AES-256-GCM 加密的密钥。
+ * Derives a key for AES-256-GCM encryption from a string or Uint8Array.
  *
- * @param key - 密钥输入，可以是字符串或 32 字节的 Uint8Array
- * @param salt - 可选的盐值，如果不提供则自动生成
- * @returns 包含派生密钥和盐值的 Effect
- * @throws EncryptionKeyError 密钥派生失败时抛出
+ * @param key - Key input, can be a string or 32-byte Uint8Array
+ * @param salt - Optional salt value, automatically generated if not provided
+ * @returns Effect containing derived key and salt
+ * @throws EncryptionKeyError Thrown when key derivation fails
  *
  * @example
  * ```ts
- * // 从字符串派生
+ * // Derive from string
  * const { key, salt } = yield* deriveKey("my-password")
  *
- * // 从 Redacted 派生（推荐）
+ * // Derive from Redacted (recommended)
  * const redactedKey = Redacted.make("my-password")
  * const { key, salt } = yield* deriveKeyFromRedacted(redactedKey)
  * ```
@@ -137,20 +137,20 @@ export const deriveKey = (
   salt?: Buffer,
 ): Effect.Effect<{ key: Buffer; salt: Buffer }, EncryptionKeyError> =>
   Effect.gen(function* () {
-    // 判断是否为字符串密钥
+    // Check if key is string
     const isStringKey = typeof key === 'string'
-    // 验证 Uint8Array 密钥长度是否有效
+    // Validate Uint8Array key length
     const isValidUint8Key = !isStringKey && key.length === KEY_LENGTH
 
     if (isStringKey) {
-      // 生成或使用提供的盐值
+      // Generate or use provided salt
       const saltValue = salt ?? crypto.randomBytes(SALT_LENGTH)
-      // 使用 PBKDF2 派生密钥
+      // Derive key using PBKDF2
       const derivedKey = yield* Effect.try({
         try: () => crypto.pbkdf2Sync(key, saltValue, PBKDF2_ITERATIONS, KEY_LENGTH, 'sha256'),
         catch: (error) =>
           new EncryptionKeyError({
-            message: `密钥派生失败: ${error}`,
+            message: `Key derivation failed: ${error}`,
             operation: 'deriveKey',
             cause: error,
           }),
@@ -167,7 +167,7 @@ export const deriveKey = (
 
     return yield* Effect.fail(
       new EncryptionKeyError({
-        message: `密钥长度必须是 ${KEY_LENGTH} 字节`,
+        message: `Key length must be ${KEY_LENGTH} bytes`,
         operation: 'deriveKey',
         cause: undefined,
       }),
@@ -175,20 +175,20 @@ export const deriveKey = (
   })
 
 /**
- * 从 Redacted 密钥派生加密密钥
+ * Derive encryption key from Redacted key
  *
- * 这是推荐使用的 API，可以防止密钥意外泄露到日志中。
+ * This is the recommended API that prevents accidental key leakage to logs.
  *
- * @param redactedKey - Redacted 包装的密钥
- * @param salt - 可选的盐值，如果不提供则自动生成
- * @returns 包含派生密钥和盐值的 Effect
- * @throws EncryptionKeyError 密钥派生失败时抛出
+ * @param redactedKey - Redacted-wrapped key
+ * @param salt - Optional salt value, automatically generated if not provided
+ * @returns Effect containing derived key and salt
+ * @throws EncryptionKeyError Thrown when key derivation fails
  *
  * @example
  * ```ts
  * import { Redacted } from 'effect/Redacted'
  *
- * // 从环境变量创建 Redacted 密钥（推荐）
+ * // Create Redacted key from environment variable (recommended)
  * const redactedKey = Redacted.make("my-secret-password")
  * const { key, salt } = yield* deriveKeyFromRedacted(redactedKey)
  * ```
@@ -198,15 +198,12 @@ export const deriveKeyFromRedacted = (
   salt?: Buffer,
 ): Effect.Effect<{ key: Buffer; salt: Buffer }, EncryptionKeyError> =>
   Effect.gen(function* () {
-    // 安全地提取 Redacted 的值
     const keyValue = Redacted.value(redactedKey)
 
-    // 根据提取的值类型决定如何处理
     if (typeof keyValue === 'string') {
       return yield* deriveKey(keyValue, salt)
     }
 
-    // 使用 ArrayBuffer.isView 检查是否为 Uint8Array
     const keyAsUnknown = keyValue as unknown
     if (
       ArrayBuffer.isView(keyAsUnknown) &&
@@ -215,7 +212,6 @@ export const deriveKeyFromRedacted = (
       return yield* deriveKey(keyAsUnknown as Uint8Array, salt)
     }
 
-    // Reject unknown types instead of coercing them
     return yield* Effect.fail(
       new EncryptionKeyError({
         message: `Redacted key must be string or Uint8Array, got ${typeof keyValue}`,
@@ -226,16 +222,55 @@ export const deriveKeyFromRedacted = (
   })
 
 /**
- * 加密数据
+ * Key type supports multiple formats for convenience in testing and usage
+ */
+export type EncryptionKey = Redacted.Redacted | string | Uint8Array
+
+/**
+ * Derive encryption key from multiple key types (universal version)
  *
- * 使用 AES-256-GCM 算法加密数据。
+ * This is a convenience function that handles Redacted, string, or Uint8Array key types.
  *
- * @param data - 要加密的字符串数据
- * @param key - 32 字节的加密密钥
- * @param salt - 盐值
- * @param type - 数据类型标识，用于解密时恢复原始类型
- * @returns Base64 编码的加密数据
- * @throws EncryptionOperationError 加密失败时抛出
+ * @param key - Encryption key, supports Redacted, string, or Uint8Array
+ * @param salt - Optional salt value
+ * @returns Object containing key and salt
+ */
+export const deriveEncryptionKey = (
+  key: EncryptionKey,
+  salt?: Buffer,
+): Effect.Effect<{ key: Buffer; salt: Buffer }, EncryptionKeyError> =>
+  Effect.gen(function* () {
+    // If Redacted type, use deriveKeyFromRedacted
+    // Use Redacted.isRedacted to check type since Redacted objects don't have _tag property
+    if (typeof key === 'object' && key !== null && Redacted.isRedacted(key)) {
+      return yield* deriveKeyFromRedacted(key, salt)
+    }
+
+    // For string or Uint8Array, use deriveKey directly
+    if (typeof key === 'string' || ArrayBuffer.isView(key)) {
+      return yield* deriveKey(key as string | Uint8Array, salt)
+    }
+
+    return yield* Effect.fail(
+      new EncryptionKeyError({
+        message: `Unsupported key type: ${typeof key}`,
+        operation: 'deriveKey',
+        cause: undefined,
+      }),
+    )
+  })
+
+/**
+ * Encrypt data
+ *
+ * Encrypts data using AES-256-GCM algorithm.
+ *
+ * @param data - String data to encrypt
+ * @param key - 32-byte encryption key
+ * @param salt - Salt value
+ * @param type - Data type identifier, used to restore original type during decryption
+ * @returns Base64-encoded encrypted data
+ * @throws EncryptionOperationError Thrown when encryption fails
  */
 export const encrypt = (
   data: string,
@@ -245,16 +280,16 @@ export const encrypt = (
 ): Effect.Effect<string, EncryptionOperationError> =>
   Effect.try({
     try: () => {
-      // 生成 12 字节的初始化向量
+      // Generate 12-byte initialization vector
       const iv = crypto.randomBytes(12)
-      // 创建 AES-256-GCM 加密器
+      // Create AES-256-GCM cipher
       const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
       let encrypted = cipher.update(data, 'utf8', 'hex')
       encrypted += cipher.final('hex')
-      // 获取认证标签
+      // Get authentication tag
       const authTag = cipher.getAuthTag()
 
-      // 构建加密数据的 JSON 载荷
+      // Build JSON payload for encrypted data
       const jsonPayload: Record<string, string> = {
         i: iv.toString('hex'),
         a: authTag.toString('hex'),
@@ -262,7 +297,7 @@ export const encrypt = (
         t: type,
       }
 
-      // 如果有盐值，添加到载荷中
+      // If salt exists, add to payload
       if (salt.length > 0) {
         jsonPayload.s = salt.toString('hex')
       }
@@ -273,22 +308,22 @@ export const encrypt = (
     },
     catch: (error) =>
       new EncryptionOperationError({
-        message: `加密失败: ${error}`,
+        message: `Encryption failed: ${error}`,
         operation: 'encrypt',
         cause: error,
       }),
   })
 
 /**
- * 解密数据
+ * Decrypt data
  *
- * 使用 AES-256-GCM 算法解密由 encrypt 函数加密的数据。
+ * Decrypts data encrypted by the encrypt function using AES-256-GCM algorithm.
  *
- * @param encryptedData - Base64 编码的加密数据
- * @param key - 32 字节的解密密钥
- * @returns 包含解密后的数据、盐值和类型的 Effect
- * @throws EncryptionFormatError 加密数据格式无效时抛出
- * @throws EncryptionOperationError 解密操作失败时抛出
+ * @param encryptedData - Base64-encoded encrypted data
+ * @param key - 32-byte decryption key
+ * @returns Effect containing decrypted data, salt, and type
+ * @throws EncryptionFormatError Thrown when encrypted data format is invalid
+ * @throws EncryptionOperationError Thrown when decryption operation fails
  */
 export const decrypt = (
   encryptedData: string,
@@ -302,23 +337,23 @@ export const decrypt = (
   EncryptionFormatError | EncryptionOperationError
 > =>
   Effect.gen(function* () {
-    // Base64 解码
+    // Base64 decode
     const json = yield* Effect.try({
       try: () => Buffer.from(encryptedData, 'base64').toString('utf8'),
       catch: (error) =>
         new EncryptionFormatError({
-          message: `Base64 解码失败: ${error}`,
+          message: `Base64 decode failed: ${error}`,
           operation: 'decrypt',
           cause: error,
         }),
     })
 
-    // JSON 解析
+    // JSON parse
     const parsed = yield* Effect.try({
       try: () => JSON.parse(json) as { s?: string; i: string; a: string; d: string; t?: string },
       catch: (error) =>
         new EncryptionFormatError({
-          message: `JSON 解析失败: ${error}`,
+          message: `JSON parse failed: ${error}`,
           operation: 'decrypt',
           cause: error,
         }),
@@ -326,29 +361,29 @@ export const decrypt = (
 
     const { s, i, a, d, t } = parsed
 
-    // 验证必需字段存在
+    // Validate required fields exist
     if (i === undefined || a === undefined || d === undefined) {
       return yield* Effect.fail(
         new EncryptionFormatError({
-          message: '加密数据格式无效：缺少必需字段 (i, a, d)',
+          message: 'Invalid encrypted data format: missing required fields (i, a, d)',
           operation: 'decrypt',
           cause: undefined,
         }),
       )
     }
 
-    // 验证类型字段有效
+    // Validate type field is valid
     if (!t || !['string', 'number', 'boolean', 'null'].includes(t)) {
       return yield* Effect.fail(
         new EncryptionFormatError({
-          message: '加密数据格式无效：缺少或无效的类型字段 (t)',
+          message: 'Invalid encrypted data format: missing or invalid type field (t)',
           operation: 'decrypt',
           cause: undefined,
         }),
       )
     }
 
-    // 解密数据
+    // Decrypt data
     const decrypted = yield* Effect.try({
       try: () => {
         const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(i, 'hex'))
@@ -359,13 +394,13 @@ export const decrypt = (
       },
       catch: (error) =>
         new EncryptionOperationError({
-          message: `解密失败: ${error}`,
+          message: `Decryption failed: ${error}`,
           operation: 'decrypt',
           cause: error,
         }),
     })
 
-    // 根据类型转换数据
+    // Convert data based on type
     let data: string | number | boolean | null = decrypted
     if (t === 'number') {
       data = Number(decrypted)

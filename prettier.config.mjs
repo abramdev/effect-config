@@ -1,8 +1,8 @@
 import * as prettierPluginOxc from "@prettier/plugin-oxc";
 
 /**
- * Prettier 配置文件
- * 使用 Oxc 解析器提高解析速度
+ * Prettier configuration file
+ * Uses Oxc parser for faster parsing
  * @see https://prettier.io/docs/configuration
  * @type {import("prettier").Config}
  */
@@ -20,7 +20,7 @@ const config = {
       plugins: [prettierPluginOxc],
     },
   ],
-  // 格式化选项
+  // Formatting options
   printWidth: 100,
   tabWidth: 2,
   useTabs: false,

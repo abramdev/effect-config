@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it, expect } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
+import type { Schema as SchemaType } from 'effect/Schema'
 import {
   compareVersions,
   runMigrations,
@@ -38,7 +39,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationParseError)
-        expect(result.left.message).toContain('空部分')
+        expect(result.left.message).toContain('empty part')
       }
     })
 
@@ -47,7 +48,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationParseError)
-        expect(result.left.message).toContain('空部分')
+        expect(result.left.message).toContain('empty part')
       }
     })
 
@@ -56,7 +57,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationParseError)
-        expect(result.left.message).toContain('空部分')
+        expect(result.left.message).toContain('empty part')
       }
     })
 
@@ -65,7 +66,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationParseError)
-        expect(result.left.message).toContain('非数字部分')
+        expect(result.left.message).toContain('non-numeric part')
       }
     })
 
@@ -318,13 +319,13 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: (data) =>
             Effect.sync(() => ({
               username: (data as any).name,
@@ -343,13 +344,13 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: (data) =>
             Effect.sync(() => ({
               username: (data as any).name,
@@ -361,7 +362,7 @@ describe('migration', () => {
             username: Schema.String,
             age: Schema.Number,
             _version: Schema.Literal('3.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: (data) =>
             Effect.sync(() => ({
               ...(data as any),
@@ -382,13 +383,13 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: () =>
             Effect.fail(
               new MigrationStepError({
@@ -407,7 +408,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationStepError)
-        expect(result.left.message).toContain('迁移失败')
+        expect(result.left.message).toContain('Migration failed')
       }
     })
   })
@@ -419,13 +420,13 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: () =>
             Effect.sync(() => ({
               username: 'test',
@@ -443,7 +444,7 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
       }
       const result = await Effect.runPromise(validateMigrationChain(migrations))
@@ -462,7 +463,7 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: () =>
             Effect.sync(() => ({
               name: 'test',
@@ -474,7 +475,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationStepError)
-        expect(result.left.message).toContain('不应该定义 migrateFrom')
+        expect(result.left.message).toContain('should not define migrateFrom')
       }
     })
 
@@ -484,20 +485,20 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '3.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             language: Schema.String,
             _version: Schema.Literal('3.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
           migrateFrom: () =>
             Effect.sync(() => ({
               username: 'test',
@@ -510,7 +511,7 @@ describe('migration', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationStepError)
-        expect(result.left.message).toContain('缺少 migrateFrom 函数')
+        expect(result.left.message).toContain('is missing migrateFrom')
       }
     })
 
@@ -520,20 +521,20 @@ describe('migration', () => {
           schema: Schema.Struct({
             name: Schema.String,
             _version: Schema.Literal('1.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
         '2.0.0': {
           schema: Schema.Struct({
             username: Schema.String,
             _version: Schema.Literal('2.0.0'),
-          }),
+          }) as unknown as SchemaType<Record<string, unknown>, Record<string, unknown>, never>,
         },
       }
       const result = await Effect.runPromise(Effect.either(validateMigrationChain(migrations)))
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(MigrationStepError)
-        expect(result.left.message).toContain('缺少 migrateFrom 函数')
+        expect(result.left.message).toContain('is missing migrateFrom')
       }
     })
   })

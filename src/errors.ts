@@ -4,38 +4,38 @@ import type { PlatformError } from '@effect/platform/Error'
 import type { ParseError } from 'effect/ParseResult'
 
 // ============================================================================
-// 文件操作错误（细化）
+// File Operation Errors
 // ============================================================================
 
-/** 文件不存在错误 */
+/** Error thrown when a file is not found */
 export class FileNotFoundError extends Data.TaggedError('FileNotFoundError')<{
   readonly message: string
   readonly path: string
   readonly cause?: unknown
 }> {}
 
-/** 权限不足错误 */
+/** Error thrown when permission is denied to access a file */
 export class PermissionDeniedError extends Data.TaggedError('PermissionDeniedError')<{
   readonly message: string
   readonly path: string
   readonly cause?: unknown
 }> {}
 
-/** 通用文件读取错误（保留原有类型） */
+/** General file reading error */
 export class FileReadError extends Data.TaggedError('FileReadError')<{
   readonly message: string
   readonly path: string
   readonly cause?: unknown
 }> {}
 
-/** 通用文件写入错误（保留原有类型） */
+/** General file writing error */
 export class FileWriteError extends Data.TaggedError('FileWriteError')<{
   readonly message: string
   readonly path: string
   readonly cause?: unknown
 }> {}
 
-/** 文件监听错误（保留原有类型） */
+/** File watching error */
 export class FileWatchError extends Data.TaggedError('FileWatchError')<{
   readonly message: string
   readonly path: string
@@ -43,17 +43,17 @@ export class FileWatchError extends Data.TaggedError('FileWatchError')<{
 }> {}
 
 // ============================================================================
-// 配置验证错误（细化）
+// Configuration Validation Errors
 // ============================================================================
 
-/** 数据验证失败错误 */
+/** Error thrown when data validation fails */
 export class DataValidationError extends Data.TaggedError('DataValidationError')<{
   readonly message: string
   readonly field: string
   readonly cause?: unknown
 }> {}
 
-/** 类型验证失败错误 */
+/** Error thrown when type validation fails */
 export class TypeValidationError extends Data.TaggedError('TypeValidationError')<{
   readonly message: string
   readonly key: string
@@ -62,14 +62,14 @@ export class TypeValidationError extends Data.TaggedError('TypeValidationError')
   readonly cause?: unknown
 }> {}
 
-/** 必填字段缺失错误 */
+/** Error thrown when a required field is missing */
 export class RequiredFieldError extends Data.TaggedError('RequiredFieldError')<{
   readonly message: string
   readonly key: string
   readonly cause?: unknown
 }> {}
 
-/** 多错误收集 - 包含多个验证错误 */
+/** Multiple validation errors collected together */
 export class ConfigValidationErrors extends Data.TaggedError('ConfigValidationErrors')<{
   readonly errors: Array<{
     readonly key: string
@@ -79,7 +79,7 @@ export class ConfigValidationErrors extends Data.TaggedError('ConfigValidationEr
   readonly message: string
 }> {}
 
-/** 通用配置验证错误（保留原有类型，向后兼容） */
+/** General configuration validation error (backwards compatible) */
 export class ConfigValidationError extends Data.TaggedError('ConfigValidationError')<{
   readonly message: string
   readonly key?: string
@@ -88,55 +88,55 @@ export class ConfigValidationError extends Data.TaggedError('ConfigValidationErr
 }> {}
 
 // ============================================================================
-// 序列化/反序列化错误
+// Serialization/Deserialization Errors
 // ============================================================================
 
-/** JSON解析失败错误 */
+/** Error thrown when JSON parsing fails */
 export class JsonParseError extends Data.TaggedError('JsonParseError')<{
   readonly message: string
   readonly content: string
   readonly cause?: unknown
 }> {}
 
-/** JSON序列化失败错误 */
+/** Error thrown when JSON serialization fails */
 export class JsonSerializeError extends Data.TaggedError('JsonSerializeError')<{
   readonly message: string
   readonly data: unknown
   readonly cause?: unknown
 }> {}
 
-/** 通用反序列化错误（保留原有类型） */
+/** General deserialization error */
 export class DeserializeError extends Data.TaggedError('DeserializeError')<{
   readonly message: string
   readonly content?: string
   readonly cause?: unknown
 }> {}
 
-/** 通用序列化错误（保留原有类型） */
+/** General serialization error */
 export class SerializeError extends Data.TaggedError('SerializeError')<{
   readonly message: string
   readonly cause?: unknown
 }> {}
 
 // ============================================================================
-// 加密操作错误
+// Encryption Errors
 // ============================================================================
 
-/** 密钥派生失败错误（保留原有类型） */
+/** Error thrown when encryption key derivation fails */
 export class EncryptionKeyError extends Data.TaggedError('EncryptionKeyError')<{
   readonly message: string
   readonly operation: 'deriveKey' | 'deriveKeyFromRedacted'
   readonly cause?: unknown
 }> {}
 
-/** 加密格式错误（保留原有类型） */
+/** Error thrown when encryption format is invalid */
 export class EncryptionFormatError extends Data.TaggedError('EncryptionFormatError')<{
   readonly message: string
   readonly operation: 'encrypt' | 'decrypt'
   readonly cause?: unknown
 }> {}
 
-/** 加密操作失败错误（保留原有类型） */
+/** Error thrown when encryption operation fails */
 export class EncryptionOperationError extends Data.TaggedError('EncryptionOperationError')<{
   readonly message: string
   readonly operation: 'encrypt' | 'decrypt'
@@ -144,17 +144,17 @@ export class EncryptionOperationError extends Data.TaggedError('EncryptionOperat
 }> {}
 
 // ============================================================================
-// 迁移操作错误
+// Migration Errors
 // ============================================================================
 
-/** 迁移解析失败错误（保留原有类型） */
+/** Error thrown when migration version parsing fails */
 export class MigrationParseError extends Data.TaggedError('MigrationParseError')<{
   readonly message: string
   readonly version: string | number
   readonly cause?: unknown
 }> {}
 
-/** 迁移步骤失败错误（保留原有类型） */
+/** Error thrown when a migration step fails */
 export class MigrationStepError extends Data.TaggedError('MigrationStepError')<{
   readonly message: string
   readonly fromVersion: string | number
@@ -163,20 +163,20 @@ export class MigrationStepError extends Data.TaggedError('MigrationStepError')<{
 }> {}
 
 // ============================================================================
-// 依赖注入错误
+// Dependency Injection Errors
 // ============================================================================
 
-/** 服务未提供错误 */
+/** Error thrown when a service is not provided */
 export class ServiceNotProvidedError extends Data.TaggedError('ServiceNotProvidedError')<{
   readonly message: string
   readonly serviceName: string
 }> {}
 
 // ============================================================================
-// 配置调度错误
+// Configuration Composer Errors
 // ============================================================================
 
-/** 配置层写入被拒绝错误 */
+/** Error thrown when layer write is denied */
 export class LayerWriteDeniedError extends Data.TaggedError('LayerWriteDeniedError')<{
   readonly message: string
   readonly layerName: string
@@ -184,10 +184,10 @@ export class LayerWriteDeniedError extends Data.TaggedError('LayerWriteDeniedErr
 }> {}
 
 // ============================================================================
-// 错误分类联合类型
+// Error Type Unions
 // ============================================================================
 
-/** 文件操作错误联合类型 */
+/** File operation errors union type */
 export type FileError =
   | FileNotFoundError
   | PermissionDeniedError
@@ -195,7 +195,7 @@ export type FileError =
   | FileWriteError
   | FileWatchError
 
-/** 配置验证错误联合类型 */
+/** Configuration validation errors union type */
 export type ValidationError =
   | DataValidationError
   | TypeValidationError
@@ -204,66 +204,72 @@ export type ValidationError =
   | ConfigValidationError
 
 // ============================================================================
-// 浏览器存储错误
+// Browser Storage Errors
 // ============================================================================
 
-/** 浏览器存储不可用错误 */
-export class BrowserStorageUnavailableError extends Data.TaggedError('BrowserStorageUnavailableError')<{
+/** Error thrown when browser storage is unavailable */
+export class BrowserStorageUnavailableError extends Data.TaggedError(
+  'BrowserStorageUnavailableError',
+)<{
   readonly message: string
   readonly storageType: 'localStorage' | 'sessionStorage'
   readonly cause?: unknown
 }> {}
 
-/** 浏览器存储配额超限错误 */
-export class BrowserStorageQuotaExceededError extends Data.TaggedError('BrowserStorageQuotaExceededError')<{
+/** Error thrown when browser storage quota is exceeded */
+export class BrowserStorageQuotaExceededError extends Data.TaggedError(
+  'BrowserStorageQuotaExceededError',
+)<{
   readonly message: string
   readonly storageType: 'localStorage' | 'sessionStorage'
   readonly key?: string
   readonly cause?: unknown
 }> {}
 
-/** 浏览器存储访问被拒绝错误（如隐私模式） */
-export class BrowserStorageAccessDeniedError extends Data.TaggedError('BrowserStorageAccessDeniedError')<{
+/** Error thrown when browser storage access is denied (e.g., privacy mode) */
+export class BrowserStorageAccessDeniedError extends Data.TaggedError(
+  'BrowserStorageAccessDeniedError',
+)<{
   readonly message: string
   readonly storageType: 'localStorage' | 'sessionStorage'
   readonly cause?: unknown
 }> {}
 
-/** 浏览器存储事件监听错误 */
+/** Error thrown when browser storage watch fails */
 export class BrowserStorageWatchError extends Data.TaggedError('BrowserStorageWatchError')<{
   readonly message: string
   readonly storageType: 'localStorage' | 'sessionStorage'
   readonly cause?: unknown
 }> {}
 
-/** 配置组合错误联合类型 */
+/** Configuration composer error union type */
 export type ComposerError = LayerWriteDeniedError
 
-/** 浏览器存储错误联合类型 */
+/** Browser storage error union type */
 export type BrowserStorageError =
   | BrowserStorageUnavailableError
   | BrowserStorageQuotaExceededError
   | BrowserStorageAccessDeniedError
   | BrowserStorageWatchError
 
-/** 序列化错误联合类型 */
+/** Serialization error union type */
 export type SerializationError =
   | JsonParseError
   | JsonSerializeError
   | DeserializeError
   | SerializeError
 
-/** 加密错误联合类型 */
+/** Encryption error union type */
 export type EncryptionError = EncryptionKeyError | EncryptionFormatError | EncryptionOperationError
 
-/** 迁移错误联合类型 */
+/** Migration error union type */
 export type MigrationError = MigrationParseError | MigrationStepError
 
 // ============================================================================
-// 主错误联合类型
+// Main Error Union Type
 // ============================================================================
 
-/** 配置错误主联合类型 - 包含所有可能的错误类型 */
+/** Main configuration error union type - includes all possible error types */
 export type ConfigError =
   | PlatformError
   | ParseError

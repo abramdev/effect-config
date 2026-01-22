@@ -8,17 +8,17 @@ import type { MigrationFunction } from './types'
 import type { ConfigError } from './errors'
 import { validateFlatStructure } from './validation'
 
-/** 默认版本字段名称 */
+/** Default version field name */
 export const DEFAULT_VERSION_FIELD = '_version'
 
 /**
- * 解析版本号部分
+ * Parse version parts
  *
- * 将版本号字符串（如 "1.2.3"）或数字解析为数字数组。
+ * Parses a version string (e.g., "1.2.3") or number into an array of numbers.
  *
- * @param version - 版本号，可以是字符串或数字
- * @returns 版本号各部分的数字数组
- * @throws MigrationParseError 版本号格式无效时抛出
+ * @param version - Version number, can be a string or number
+ * @returns Array of version parts
+ * @throws MigrationParseError when version format is invalid
  */
 export const parseVersionParts = (
   version: string | number,
@@ -35,7 +35,7 @@ export const parseVersionParts = (
     if (part === '') {
       return Effect.fail(
         new MigrationParseError({
-          message: `版本格式无效: "${version}" 在位置 ${i} 包含空部分`,
+          message: `Invalid version format: "${version}" contains empty part at position ${i}`,
           version,
           cause: undefined,
         }),
@@ -45,7 +45,7 @@ export const parseVersionParts = (
     if (Number.isNaN(num)) {
       return Effect.fail(
         new MigrationParseError({
-          message: `版本格式无效: "${version}" 在位置 ${i} 包含非数字部分`,
+          message: `Invalid version format: "${version}" contains non-numeric part at position ${i}`,
           version,
           cause: undefined,
         }),
@@ -58,11 +58,11 @@ export const parseVersionParts = (
 }
 
 /**
- * 比较两个版本号
+ * Compare two version numbers
  *
- * @param v1 - 第一个版本号数组
- * @param v2 - 第二个版本号数组
- * @returns 比较结果：v1 > v2 返回 1，v1 < v2 返回 -1，相等返回 0
+ * @param v1 - First version number array
+ * @param v2 - Second version number array
+ * @returns Comparison result: 1 if v1 > v2, -1 if v1 < v2, 0 if equal
  */
 export const compareVersions = (v1: number[], v2: number[]): number => {
   for (let i = 0; i < Math.max(v1.length, v2.length); i++) {
@@ -75,10 +75,10 @@ export const compareVersions = (v1: number[], v2: number[]): number => {
 }
 
 /**
- * 解析并排序版本键
+ * Parse and sort version keys
  *
- * @param versions - 版本键列表
- * @returns 解析后的版本条目数组（包含版本和部分）
+ * @param versions - List of version keys
+ * @returns Array of parsed version entries (containing version and parts)
  */
 const parseAndSortVersions = (
   versions: Array<string | number>,
@@ -102,12 +102,12 @@ const parseAndSortVersions = (
   })
 
 /**
- * 计算需要执行的迁移链
+ * Compute the migration chain to execute
  *
- * @param allVersions - 所有版本条目（已排序）
- * @param currentVersionParts - 当前版本号部分
- * @param targetVersionParts - 目标版本号部分
- * @returns 迁移链中的版本键数组
+ * @param allVersions - All version entries (sorted)
+ * @param currentVersionParts - Current version parts
+ * @param targetVersionParts - Target version parts
+ * @returns Array of version keys in the migration chain
  */
 const computeMigrationChain = (
   allVersions: Array<{ version: string; parts: number[] }>,
@@ -124,18 +124,18 @@ const computeMigrationChain = (
 }
 
 /**
- * 运行配置迁移
+ * Run configuration migrations
  *
- * 按顺序执行从旧版本到新版本的所有迁移函数。
+ * Executes all migration functions from old version to new version in sequence.
  *
- * @template T - 配置类型
- * @param oldData - 旧版本的配置数据
- * @param targetVersion - 目标版本号
- * @param migrations - 迁移函数映射，键为版本号，值为迁移函数
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 迁移后的配置数据
- * @throws MigrationParseError 版本解析失败时抛出
- * @throws MigrationStepError 迁移步骤失败时抛出
+ * @template T - Configuration type
+ * @param oldData - Old version configuration data
+ * @param targetVersion - Target version number
+ * @param migrations - Migration function map, keys are version numbers, values are migration functions
+ * @param versionField - Version field name (default: '_version')
+ * @returns Migrated configuration data
+ * @throws MigrationParseError when version parsing fails
+ * @throws MigrationStepError when migration step fails
  */
 export const runMigrations = <T extends Record<string, unknown>>(
   oldData: T,
@@ -171,7 +171,7 @@ export const runMigrations = <T extends Record<string, unknown>>(
         migration(data),
         (error) =>
           new MigrationStepError({
-            message: `迁移失败 (${oldVersion ?? 'unknown'} -> ${versionKey}): ${String(error)}`,
+            message: `Migration failed (${oldVersion ?? 'unknown'} -> ${versionKey}): ${String(error)}`,
             fromVersion: oldVersion ?? 'unknown',
             toVersion: versionKey,
             cause: error,
@@ -185,16 +185,16 @@ export const runMigrations = <T extends Record<string, unknown>>(
   })
 
 /**
- * 验证配置的版本号
+ * Validate configuration version
  *
- * 检查配置数据中的版本号是否与期望的版本号匹配。
+ * Checks if the version in the configuration data matches the expected version.
  *
- * @template T - 配置类型
- * @param data - 要验证的配置数据
- * @param expectedVersion - 期望的版本号
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 验证通过的 Effect
- * @throws ConfigValidationError 版本不匹配时抛出
+ * @template T - Configuration type
+ * @param data - Configuration data to validate
+ * @param expectedVersion - Expected version number
+ * @param versionField - Version field name (default: '_version')
+ * @returns Effect that passes validation
+ * @throws ConfigValidationError when version does not match
  */
 export const validateVersion = <T extends Record<string, unknown>>(
   data: T,
@@ -206,7 +206,7 @@ export const validateVersion = <T extends Record<string, unknown>>(
   if (actualVersion !== expectedVersion) {
     return Effect.fail(
       new ConfigValidationError({
-        message: `版本不匹配：期望 ${expectedVersion}，实际 ${actualVersion}`,
+        message: `Version mismatch: expected ${expectedVersion}, got ${actualVersion}`,
         key: versionField,
         value: actualVersion,
         cause: undefined,
@@ -218,47 +218,47 @@ export const validateVersion = <T extends Record<string, unknown>>(
 }
 
 /**
- * 版本迁移定义
+ * Version migration definition
  *
- * 每个版本包含完整的 Schema 和从上一个版本迁移的函数
+ * Each version contains a complete Schema and a migration function from the previous version.
  *
- * @template T - 配置数据类型
+ * @template T - Configuration data type
  */
 export interface VersionMigration<T extends Record<string, unknown>> {
-  /** 当前版本的 Schema */
+  /** Schema for the current version */
   readonly schema: Schema.Schema<T>
-  /** 从上一个版本迁移到当前版本的函数（初始版本不需要） */
+  /** Migration function from previous version to current version (not required for initial version) */
   readonly migrateFrom?: (
     prevData: unknown,
   ) => Effect.Effect<T, MigrationParseError | MigrationStepError>
 }
 
 /**
- * 版本迁移映射
+ * Version migration map
  *
- * 每个版本可以有不同类型的 Schema
+ * Each version can have a different Schema type.
  */
 export type MigrationMap = Record<string | number, VersionMigration<Record<string, unknown>>>
 
 /**
- * 运行类型安全的配置迁移
+ * Run type-safe configuration migrations
  *
- * 执行从当前版本到目标版本的所有迁移步骤，每个步骤都会自动验证数据类型。
+ * Executes all migration steps from current version to target version, each step automatically validates data types.
  *
- * 迁移执行规则：
- * 1. 版本必须按顺序定义（1.0.0, 2.0.0, 3.0.0）
- * 2. 迁移链会自动执行所有中间版本的迁移
- * 3. 例如：从 1.0.0 迁移到 3.0.0 会自动执行：
- *    - 1.0.0 -> 2.0.0 (使用 v2.0.0 的 migrateFrom)
- *    - 2.0.0 -> 3.0.0 (使用 v3.0.0 的 migrateFrom)
- * 4. 不支持跳过版本
- * 5. 初始版本无需定义 migrateFrom
+ * Migration execution rules:
+ * 1. Versions must be defined in order (1.0.0, 2.0.0, 3.0.0)
+ * 2. Migration chain automatically executes all intermediate version migrations
+ * 3. For example: migrating from 1.0.0 to 3.0.0 will automatically execute:
+ *    - 1.0.0 -> 2.0.0 (using v2.0.0's migrateFrom)
+ *    - 2.0.0 -> 3.0.0 (using v3.0.0's migrateFrom)
+ * 4. Skipping versions is not supported
+ * 5. Initial version does not need to define migrateFrom
  *
- * @template T - 迁移映射类型
- * @param oldData - 旧版本配置数据
- * @param targetVersion - 目标版本号
- * @param migrations - 版本迁移映射
- * @returns 迁移后的配置数据，类型自动推导为目标版本类型
+ * @template T - Migration map type
+ * @param oldData - Old version configuration data
+ * @param targetVersion - Target version number
+ * @param migrations - Version migration map
+ * @returns Migrated configuration data, type automatically inferred to target version type
  *
  * @example
  * ```typescript
@@ -294,17 +294,17 @@ export type MigrationMap = Record<string | number, VersionMigration<Record<strin
  *     }),
  *     migrateFrom: (data) => Effect.sync(() => ({
  *       ...data,
- *       language: 'zh-CN',
+ *       language: 'en',
  *       _version: '3.0.0',
  *     })),
  *   },
  * }
  *
- * // TypeScript 自动推导返回类型为 v3Schema 的解码类型
+ * // TypeScript automatically infers return type as v3Schema's decoded type
  * const result = await Effect.runPromise(
  *   runMigrationsTyped(oldData, '3.0.0', migrations)
  * )
- * console.log(result.language)  // ✅ 类型安全访问
+ * console.log(result.language)  // ✅ Type-safe access
  * ```
  */
 export const runMigrationsTyped = <const T extends MigrationMap>(
@@ -361,7 +361,7 @@ export const runMigrationsTyped = <const T extends MigrationMap>(
       const migration = migrations[version]
 
       if (migration?.migrateFrom) {
-        const migrationMessage = `迁移失败 (${String(currentVersionValue)} -> ${String(version)})`
+        const migrationMessage = `Migration failed (${String(currentVersionValue)} -> ${String(version)})`
 
         data = yield* Effect.mapError(
           migration.migrateFrom(data),
@@ -420,15 +420,15 @@ export const runMigrationsTyped = <const T extends MigrationMap>(
   })
 
 /**
- * 验证迁移链的完整性
+ * Validate migration chain integrity
  *
- * 检查迁移链是否符合要求：
- * 1. 初始版本不应该有 migrateFrom 函数
- * 2. 所有后续版本必须有 migrateFrom 函数
+ * Checks if the migration chain meets requirements:
+ * 1. Initial version should not have a migrateFrom function
+ * 2. All subsequent versions must have a migrateFrom function
  *
- * @template T - 迁移映射类型
- * @param migrations - 版本迁移映射
- * @returns 验证通过的 Effect，失败时返回 MigrationStepError
+ * @template T - Migration map type
+ * @param migrations - Version migration map
+ * @returns Effect that passes validation, returns MigrationStepError on failure
  *
  * @example
  * ```typescript
@@ -439,7 +439,7 @@ export const runMigrationsTyped = <const T extends MigrationMap>(
  * }
  *
  * const result = await Effect.runPromise(validateMigrationChain(migrations))
- * // 如果验证失败，会抛出 MigrationStepError
+ * // Throws MigrationStepError if validation fails
  * ```
  */
 export const validateMigrationChain = <T extends MigrationMap>(
@@ -452,7 +452,7 @@ export const validateMigrationChain = <T extends MigrationMap>(
           Effect.mapError(
             (error) =>
               new MigrationStepError({
-                message: `版本格式无效: ${String(version)}`,
+                message: `Invalid version format: ${String(version)}`,
                 fromVersion: 'unknown',
                 toVersion: String(version),
                 cause: error,
@@ -481,7 +481,7 @@ export const validateMigrationChain = <T extends MigrationMap>(
     if (firstMigration?.migrateFrom) {
       return yield* Effect.fail(
         new MigrationStepError({
-          message: `初始版本 ${firstVersion} 不应该定义 migrateFrom`,
+          message: `Initial version ${firstVersion} should not define migrateFrom`,
           fromVersion: 'unknown',
           toVersion: firstVersion,
           cause: undefined,
@@ -496,7 +496,7 @@ export const validateMigrationChain = <T extends MigrationMap>(
       if (!migration?.migrateFrom) {
         return yield* Effect.fail(
           new MigrationStepError({
-            message: `版本 ${version} 缺少 migrateFrom 函数`,
+            message: `Version ${version} is missing migrateFrom function`,
             fromVersion: 'unknown',
             toVersion: version,
             cause: undefined,
@@ -509,18 +509,18 @@ export const validateMigrationChain = <T extends MigrationMap>(
   })
 
 // ============================================================================
-// 配置迁移管道
+// Configuration Migration Pipeline
 // ============================================================================
 
 /**
- * 标准化的配置迁移和验证管道
+ * Standardized configuration migration and validation pipeline
  *
- * 执行顺序：迁移 → Schema验证 → 扁平结构验证 → 版本验证
+ * Execution order: migration → schema validation → flat structure validation → version validation
  *
- * @template T - 配置类型
- * @param config - 配置数据
- * @param options - 迁移和验证选项
- * @returns 迁移和验证后的配置 Effect
+ * @template T - Configuration type
+ * @param config - Configuration data
+ * @param options - Migration and validation options
+ * @returns Effect of migrated and validated configuration
  */
 export const configMigrationPipeline = <T extends Record<string, unknown>>(
   config: T,

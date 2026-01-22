@@ -13,7 +13,8 @@ import type { Path as PathInterface } from '@effect/platform/Path'
 import * as crypto from 'node:crypto'
 
 import {
-  deriveKeyFromRedacted,
+  deriveEncryptionKey,
+  type EncryptionKey,
   encrypt,
   decrypt,
   detectEncryptionMode,
@@ -26,12 +27,12 @@ import { validateConfigForSave } from './validation'
 import { configMigrationPipeline } from './migration'
 
 /**
- * 判断值是否为扁平结构
+ * Check if value is flat structure
  *
- * 扁平结构指基本类型、null 或仅包含扁平值的数组，不包含嵌套对象。
+ * Flat structure refers to basic types, null, or arrays containing only flat values, without nested objects.
  *
- * @param value - 要检查的值
- * @returns 如果是扁平结构返回 true，否则返回 false
+ * @param value - Value to check
+ * @returns true if flat structure, false otherwise
  */
 export const isFlatValue = (value: unknown): boolean => {
   if (value === null) {
@@ -53,20 +54,20 @@ export interface WriteFileAtomicOptions {
 }
 
 /**
- * 计算数据的 SHA256 哈希值
+ * Calculate SHA256 hash of data
  *
- * @param data - 要计算哈希的字符串数据
- * @returns 十六进制格式的哈希值
+ * @param data - String data to hash
+ * @returns Hash value in hexadecimal format
  */
 const computeHash = (data: string): string => {
   return crypto.createHash('sha256').update(data).digest('hex')
 }
 
 /**
- * 读取文件的哈希值
+ * Read file hash
  *
- * @param path - 文件路径
- * @returns 文件内容的 SHA256 哈希值，文件不存在时返回 null
+ * @param path - File path
+ * @returns SHA256 hash of file content, null if file doesn't exist
  */
 const readFileHash = (
   path: string,
@@ -84,18 +85,18 @@ const readFileHash = (
   })
 
 /**
- * 原子性地写入文件
+ * Write file atomically
  *
- * 通过先写入临时文件再重命名的方式实现原子性写入，
- * 确保文件系统在写入过程中始终处于一致状态。
+ * Achieves atomic write by writing to temporary file first, then renaming,
+ * ensuring file system is always in consistent state during write.
  *
- * @param path - 目标文件路径
- * @param data - 要写入的数据
- * @param options - 写入选项
- * @param options.mode - 文件权限模式
- * @param options.fsync - 是否同步到磁盘
- * @param options.encoding - 文件编码
- * @returns 写入操作的 Effect
+ * @param path - Target file path
+ * @param data - Data to write
+ * @param options - Write options
+ * @param options.mode - File permission mode
+ * @param options.fsync - Whether to sync to disk
+ * @param options.encoding - File encoding
+ * @returns Effect of write operation
  */
 export const writeFileAtomic = (
   path: string,
@@ -108,27 +109,27 @@ export const writeFileAtomic = (
 
     const { fsync, encoding } = options ?? {}
 
-    // 获取目录并确保存在
+    // Get directory and ensure it exists
     const dir = pathModule.dirname(path)
     const dirExists = yield* fs.exists(dir)
     if (!dirExists) {
       yield* fs.makeDirectory(dir, { recursive: true })
     }
 
-    // 创建临时文件路径
+    // Create temporary file path
     const randomSuffix = crypto.randomUUID()
     const tmpPath = `${dir}${pathModule.sep}${pathModule.basename(path)}.tmp.${randomSuffix}`
 
-    // 写入临时文件
+    // Write to temporary file
     yield* fs.writeFileString(
       tmpPath,
       typeof data === 'string' ? data : data.toString(encoding ?? 'utf-8'),
     )
 
-    // 尝试重命名临时文件
+    // Try to rename temporary file
     let renameResult = yield* Effect.either(fs.rename(tmpPath, path))
 
-    // 如果重命名失败（可能是跨设备操作），尝试复制后删除
+    // If rename fails (possibly cross-device operation), try copy then delete
     if (Either.isLeft(renameResult)) {
       const error = renameResult.left
 
@@ -138,7 +139,7 @@ export const writeFileAtomic = (
           Effect.mapError(
             (platformError) =>
               new FileWriteError({
-                message: `复制文件失败: ${String(platformError)}`,
+                message: `Copy file failed: ${String(platformError)}`,
                 path,
                 cause: platformError,
               }),
@@ -147,7 +148,7 @@ export const writeFileAtomic = (
       )
 
       if (Either.isLeft(copyResult)) {
-        // 清理临时文件
+        // Clean up temporary file
         yield* Effect.orElse(Effect.either(fs.remove(tmpPath)), () => {
           return Effect.void
         })
@@ -156,7 +157,7 @@ export const writeFileAtomic = (
       }
     }
 
-    // 如果需要 fsync，同步目录到磁盘
+    // If fsync needed, sync directory to disk
     if (fsync) {
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -166,7 +167,7 @@ export const writeFileAtomic = (
           Effect.mapError(
             (platformError) =>
               new FileWriteError({
-                message: `同步目录到磁盘失败: ${String(platformError)}`,
+                message: `Sync directory to disk failed: ${String(platformError)}`,
                 path: dir,
                 cause: platformError,
               }),
@@ -177,15 +178,15 @@ export const writeFileAtomic = (
   })
 
 /**
- * 原子性地写入文件（带去重）
+ * Write file atomically (with deduplication)
  *
- * 只有当文件内容发生变化时才执行写入操作，
- * 避免不必要的磁盘 I/O。
+ * Only performs write operation when file content changes,
+ * avoiding unnecessary disk I/O.
  *
- * @param path - 目标文件路径
- * @param data - 要写入的数据
- * @param options - 写入选项
- * @returns 如果文件已写入返回 true，否则返回 false
+ * @param path - Target file path
+ * @param data - Data to write
+ * @param options - Write options
+ * @returns true if file was written, false otherwise
  */
 export const writeFileAtomicWithDedup = (
   path: string,
@@ -196,7 +197,7 @@ export const writeFileAtomicWithDedup = (
     const currentHash = yield* readFileHash(path)
     const newHash = computeHash(data)
 
-    // 内容未变化，无需写入
+    // Content unchanged, no need to write
     if (currentHash === newHash) {
       return false
     }
@@ -207,10 +208,10 @@ export const writeFileAtomicWithDedup = (
   })
 
 /**
- * 获取配置文件的完整路径
+ * Get full path of configuration file
  *
- * @param options - 配置选项
- * @returns 配置文件的完整路径
+ * @param options - Configuration options
+ * @returns Full path of configuration file
  */
 export const getConfigPath = (
   options: ConfigOptions<Record<string, unknown>>,
@@ -225,16 +226,16 @@ export const getConfigPath = (
   })
 
 /**
- * 从文件加载配置
+ * Load configuration from file
  *
- * 支持加密配置、字段级加密、Schema 验证和迁移。
+ * Supports encrypted configuration, field-level encryption, Schema validation, and migration.
  *
- * @template T - 配置类型
- * @param configPath - 配置文件路径
- * @param defaults - 默认配置值
- * @param schema - 可选的配置验证 Schema
- * @param options - 配置选项
- * @returns 加载的配置数据
+ * @template T - Configuration type
+ * @param configPath - Configuration file path
+ * @param defaults - Default configuration values
+ * @param schema - Optional configuration validation Schema
+ * @param options - Configuration options
+ * @returns Loaded configuration data
  */
 export const loadConfigFromFile = <T extends Record<string, unknown>>(
   configPath: string,
@@ -250,10 +251,10 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
       return defaults
     }
 
-    // 添加重试策略：对文件读取操作进行指数退避重试
+    // Add retry strategy: exponential backoff for file read operations
     const readEffect = fs.readFileString(configPath).pipe(
       Effect.tap(() =>
-        Effect.log('读取配置文件').pipe(
+        Effect.log('Read configuration file').pipe(
           Effect.annotateLogs('path', configPath),
           Effect.annotateLogs('action', 'read_config'),
         ),
@@ -266,7 +267,7 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
       (error: any) =>
         Effect.fail(
           new FileReadError({
-            message: `读取配置文件失败（已重试3次）: ${error.message}`,
+            message: `Failed to read configuration file (retried 3 times): ${error.message}`,
             path: configPath,
             cause: error,
           }),
@@ -286,17 +287,17 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
         const { s } = yield* parseJsonObject<{ s: string; i: string; a: string; d: string }>(json)
         const salt = Buffer.from(s, 'hex')
 
-        const { key: keyBuffer } = yield* deriveKeyFromRedacted(options.encryptionKey, salt)
+        const { key: keyBuffer } = yield* deriveEncryptionKey(options.encryptionKey, salt)
         const decrypted = yield* decrypt(encryptedData, keyBuffer)
         content = String(decrypted.data)
       } else if (mode === 'field') {
         const decrypted = yield* decryptFields(jsonContent, options.encryptionKey)
         parsed = decrypted as Partial<T> & Record<string, unknown>
-        content = yield* jsonSerialize(parsed, '序列化配置失败')
+        content = yield* jsonSerialize(parsed, 'Failed to serialize configuration')
       } else {
         return yield* Effect.fail(
           new EncryptionFormatError({
-            message: '加密数据格式无效',
+            message: 'Invalid encrypted data format',
             operation: 'decrypt',
             cause: undefined,
           }),
@@ -323,7 +324,9 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
       })
     } else {
       yield* Effect.sync(() =>
-        console.log(`迁移功能已禁用，跳过 schema 验证和版本迁移: ${configPath}`),
+        console.log(
+          `Migration feature disabled, skipping schema validation and version migration: ${configPath}`,
+        ),
       )
     }
 
@@ -331,16 +334,16 @@ export const loadConfigFromFile = <T extends Record<string, unknown>>(
   })
 
 /**
- * 保存配置到文件
+ * Save configuration to file
  *
- * 支持加密、字段级加密、Schema 序列化和版本控制。
- * 包含加密模式切换的安全检测和备份机制。
+ * Supports encryption, field-level encryption, Schema serialization, and version control.
+ * Includes safety checks and backup mechanism for encryption mode switching.
  *
- * @template T - 配置类型
- * @param configPath - 配置文件路径
- * @param config - 要保存的配置对象
- * @param options - 配置选项
- * @returns 保存操作的 Effect
+ * @template T - Configuration type
+ * @param configPath - Configuration file path
+ * @param config - Configuration object to save
+ * @param options - Configuration options
+ * @returns Effect of save operation
  */
 export const saveConfigToFile = <T extends Record<string, unknown>>(
   configPath: string,
@@ -358,7 +361,7 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
     if (options?.serialize) {
       content = yield* options.serialize(config)
     } else {
-      content = yield* jsonSerialize(config, '序列化配置失败', 2)
+      content = yield* jsonSerialize(config, 'Failed to serialize configuration', 2)
     }
 
     if (options?.encryptionKey !== undefined) {
@@ -376,10 +379,10 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
           configVersion: options.configVersion,
         })
 
-        content = yield* jsonSerialize(container, '序列化加密数据失败', 2)
+        content = yield* jsonSerialize(container, 'Failed to serialize encrypted data', 2)
       } else {
         newEncryptionMode = 'full'
-        const { key: keyBuffer, salt: saltValue } = yield* deriveKeyFromRedacted(
+        const { key: keyBuffer, salt: saltValue } = yield* deriveEncryptionKey(
           options.encryptionKey,
         )
         const encrypted = yield* encrypt(content, keyBuffer, saltValue)
@@ -388,7 +391,7 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
           configVersion: options.configVersion,
         })
 
-        content = yield* jsonSerialize(encryptedContainer, '序列化加密数据失败', 2)
+        content = yield* jsonSerialize(encryptedContainer, 'Failed to serialize encrypted data', 2)
       }
     }
 
@@ -402,14 +405,14 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
         if (currentMode !== newEncryptionMode) {
           const backupPath = `${configPath}.backup.${Date.now()}`
           yield* Effect.log(
-            `检测到加密模式变化 (${currentMode} -> ${newEncryptionMode}), 创建备份`,
+            `Detected encryption mode change (${currentMode} -> ${newEncryptionMode}), creating backup`,
           ).pipe(Effect.annotateLogs('backup', backupPath))
 
           yield* fs.copyFile(configPath, backupPath).pipe(
             Effect.mapError(
               (platformError) =>
                 new FileWriteError({
-                  message: `创建备份文件失败: ${String(platformError)}`,
+                  message: `Failed to create backup file: ${String(platformError)}`,
                   path: backupPath,
                   cause: platformError,
                 }),
@@ -417,13 +420,15 @@ export const saveConfigToFile = <T extends Record<string, unknown>>(
           )
         }
       } catch {
-        yield* Effect.logWarning('无法解析当前配置文件，跳过备份创建')
+        yield* Effect.logWarning(
+          'Failed to parse current configuration file, skipping backup creation',
+        )
       }
     }
 
-    // 原子性写入文件
+    // Atomic file write
     yield* Effect.gen(function* () {
-      yield* Effect.log('保存配置文件').pipe(
+      yield* Effect.log('Save configuration file').pipe(
         Effect.annotateLogs('path', configPath),
         Effect.annotateLogs('action', 'save_config'),
         Effect.annotateLogs('hasEncryption', options?.encryptionKey !== undefined),

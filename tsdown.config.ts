@@ -1,68 +1,63 @@
 import { defineConfig } from 'tsdown'
 
 /**
- * tsdown 配置文件
+ * tsdown configuration file
  *
- * 为 effect-config 提供打包配置
- * - 生成 ESM 和 CJS 双构建
- * - 自动生成 TypeScript 类型声明
- * - 支持 Node.js 和浏览器环境
+ * Provides build configuration for effect-config
+ * - Generates ESM and CJS dual builds
+ * - Automatically generates TypeScript type declarations
+ * - Supports Node.js and browser environments
  */
 export default defineConfig({
-  // 入口文件
+  // Entry files
   entry: ['src/index.ts'],
 
-  // 输出格式
+  // Output format
   format: ['esm', 'cjs'],
 
-  // 生成类型声明文件
+  // Generate type declaration files
   dts: true,
 
-  // 输出目录
+  // Output directory
   outDir: 'dist',
 
-  // 代码分割（优化树摇）
+  // Code splitting (optimize tree shaking)
   splitting: false,
 
-  // 是否生成 sourcemap
+  // Whether to generate sourcemap
   sourcemap: true,
 
-  // 是否清理输出目录
+  // Whether to clean output directory
   clean: true,
 
-  // 是否压缩代码（库通常不需要，让用户自己压缩）
+  // Whether to minify code (libraries usually don't need this, let users minify themselves)
   minify: false,
 
-  // 外部依赖（不打包到产物中）
-  external: [
-    'effect',
-    '@effect/schema',
-    '@effect/platform',
-    '@effect/platform-node',
-  ],
+  // External dependencies (not bundled in output)
+  external: ['effect', '@effect/schema', '@effect/platform', '@effect/platform-node'],
 
-  // Rollup 选项
+  // Rollup options
   rollupOptions: {
-    // 输出配置
+    // Output configuration
     output: {
-      // 保持目录结构
+      // Preserve directory structure
       preserveModules: false,
-      // 保留模块导出（用于更好的树摇）
+      // Preserve module exports (for better tree shaking)
       exports: 'named',
-      // 生成辅助内联函数（避免重复代码）
+      // Generate helper inline functions (avoid duplicate code)
       interop: 'auto',
     },
   },
 
-  // 别名配置
+  // Alias configuration
   alias: {
-    // 如果需要路径别名可以在这里配置
+    // Add path aliases here if needed
     // '@': './src',
   },
 
-  // 环境特定配置
+  // Environment-specific configuration
   env: {
-    // 为 Node.js 环境优化（默认）
-    // 如果需要单独的浏览器构建，可以添加额外的构建配置
+    // Optimize for Node.js environment (default)
+    // Add additional build configuration if separate browser build is needed
   },
 })

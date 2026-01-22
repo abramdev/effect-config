@@ -41,6 +41,12 @@ node_modules/typescript/lib/_tsc.js.backup
 # VS Code
 .vscode
 
+# Claude Code
+.claude
+
+# Trae
+.trae
+
 # Finder (MacOS) folder config
 .DS_Store
 

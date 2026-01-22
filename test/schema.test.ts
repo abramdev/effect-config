@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it, expect } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
@@ -24,9 +24,7 @@ describe('schema', () => {
 
       // Test with valid data including version
       const validData = { name: 'John', age: 30, _version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(validData),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(validData))
 
       expect(result).toEqual(validData)
     })
@@ -40,9 +38,7 @@ describe('schema', () => {
 
       // Valid version
       const validData = { name: 'John', _version: '1.0.0' }
-      const validResult = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(validData),
-      )
+      const validResult = Effect.runSync(Schema.decodeUnknown(versionedSchema)(validData))
       expect(validResult).toEqual(validData)
 
       // Invalid version
@@ -61,9 +57,7 @@ describe('schema', () => {
       const versionedSchema = addVersionField(baseSchema, ['1', '2', '3'])
 
       const validData = { value: 42, _version: '1' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(validData),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(validData))
 
       expect(result).toEqual(validData)
     })
@@ -76,9 +70,7 @@ describe('schema', () => {
       const versionedSchema = addVersionField(baseSchema, ['1.0.0'], 'version')
 
       const validData = { name: 'John', version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(validData),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(validData))
 
       expect(result).toEqual(validData)
     })
@@ -113,9 +105,7 @@ describe('schema', () => {
       const schema = createVersionConstraintSchema('1.0.0')
 
       const invalidData = { _version: '2.0.0' }
-      const result = Effect.runSync(
-        Effect.either(Schema.decodeUnknown(schema)(invalidData)),
-      )
+      const result = Effect.runSync(Effect.either(Schema.decodeUnknown(schema)(invalidData)))
 
       expect(result._tag).toBe('Left')
     })
@@ -149,16 +139,12 @@ describe('schema', () => {
 
       // Should accept string version
       const stringVersion = { name: 'John', _version: '1.0.0' }
-      const result1 = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(stringVersion),
-      )
+      const result1 = Effect.runSync(Schema.decodeUnknown(versionedSchema)(stringVersion))
       expect(result1).toEqual(stringVersion)
 
       // Should accept numeric version
       const numericVersion = { name: 'John', _version: 1 }
-      const result2 = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(numericVersion),
-      )
+      const result2 = Effect.runSync(Schema.decodeUnknown(versionedSchema)(numericVersion))
       expect(result2).toEqual(numericVersion)
     })
 
@@ -170,9 +156,7 @@ describe('schema', () => {
       const versionedSchema = mergeVersionField(baseSchema, 'version')
 
       const validData = { name: 'John', version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(validData),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(validData))
 
       expect(result).toEqual(validData)
     })
@@ -190,9 +174,7 @@ describe('schema', () => {
 
       // Should validate data without version field
       const dataWithoutVersion = { name: 'John', age: 30 }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(extractedSchema)(dataWithoutVersion),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(extractedSchema)(dataWithoutVersion))
 
       expect(result).toEqual(dataWithoutVersion)
     })
@@ -208,12 +190,10 @@ describe('schema', () => {
       // Data with version field should not be validated by extracted schema
       // but the implementation might still allow it
       const dataWithVersion = { name: 'John', _version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(extractedSchema)(dataWithVersion),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(extractedSchema)(dataWithVersion))
 
       // The version field might still be present due to implementation details
-      expect(result.name).toBe('John')
+      expect((result as any).name).toBe('John')
     })
 
     it('should use custom version field name', () => {
@@ -225,9 +205,7 @@ describe('schema', () => {
       const extractedSchema = extractBaseSchema(versionedSchema, 'version')
 
       const data = { name: 'John' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(extractedSchema)(data),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(extractedSchema)(data))
 
       expect(result).toEqual(data)
     })
@@ -264,16 +242,12 @@ describe('schema', () => {
 
       // Test v1 schema
       const v1Data = { name: 'John', _version: '1.0.0' }
-      const v1Result = Effect.runSync(
-        Schema.decodeUnknown(schemas['1.0.0'])(v1Data),
-      )
+      const v1Result = Effect.runSync(Schema.decodeUnknown(schemas['1.0.0'])(v1Data))
       expect(v1Result).toEqual(v1Data)
 
       // Test v2 schema
       const v2Data = { name: 'John', age: 30, _version: '2.0.0' }
-      const v2Result = Effect.runSync(
-        Schema.decodeUnknown(schemas['2.0.0'])(v2Data),
-      )
+      const v2Result = Effect.runSync(Schema.decodeUnknown(schemas['2.0.0'])(v2Data))
       expect(v2Result).toEqual(v2Data)
     })
 
@@ -285,9 +259,7 @@ describe('schema', () => {
       const schemas = createVersionSchemas({ '1.0.0': v1Schema }, 'version')
 
       const data = { name: 'John', version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(schemas['1.0.0'])(data),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(schemas['1.0.0'])(data))
 
       expect(result).toEqual(data)
     })
@@ -302,9 +274,7 @@ describe('schema', () => {
       })
 
       const data = { value: 'test', _version: '1' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(schemas['1'])(data),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(schemas['1'])(data))
 
       expect(result).toEqual(data)
     })
@@ -320,9 +290,7 @@ describe('schema', () => {
 
       // Valid version
       const validData = { name: 'John', _version: '1.0.0' }
-      const validResult = Effect.runSync(
-        Schema.decodeUnknown(schemas['1.0.0'])(validData),
-      )
+      const validResult = Effect.runSync(Schema.decodeUnknown(schemas['1.0.0'])(validData))
       expect(validResult).toEqual(validData)
 
       // Invalid version
@@ -350,9 +318,7 @@ describe('schema', () => {
         _version: '1.0.0',
       }
 
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(data),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(data))
 
       expect(result).toEqual(data)
     })
@@ -363,18 +329,21 @@ describe('schema', () => {
         age: Schema.optionalWith(Schema.Number, { default: () => 0 }),
       })
 
-      const versionedSchema = addVersionField(baseSchema, ['1.0.0'])
+      const versionedSchema = addVersionField(
+        baseSchema as unknown as Schema.Schema<
+          Record<string, unknown>,
+          Record<string, unknown>,
+          never
+        >,
+        ['1.0.0'],
+      )
 
       const dataWithAge = { name: 'John', age: 30, _version: '1.0.0' }
-      const result1 = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(dataWithAge),
-      )
+      const result1 = Effect.runSync(Schema.decodeUnknown(versionedSchema)(dataWithAge))
       expect(result1).toEqual(dataWithAge)
 
       const dataWithoutAge = { name: 'Jane', _version: '1.0.0' }
-      const result2 = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(dataWithoutAge),
-      )
+      const result2 = Effect.runSync(Schema.decodeUnknown(versionedSchema)(dataWithoutAge))
       expect(result2.age).toBe(0)
     })
 
@@ -386,9 +355,7 @@ describe('schema', () => {
       const versionedSchema = addVersionField(baseSchema, ['1.0.0'])
 
       const data = { items: ['a', 'b', 'c'], _version: '1.0.0' }
-      const result = Effect.runSync(
-        Schema.decodeUnknown(versionedSchema)(data),
-      )
+      const result = Effect.runSync(Schema.decodeUnknown(versionedSchema)(data))
 
       expect(result).toEqual(data)
     })

@@ -3,7 +3,7 @@ import * as Schema from 'effect/Schema'
 import * as AST from 'effect/SchemaAST'
 import * as Redacted from 'effect/Redacted'
 import * as crypto from 'node:crypto'
-import { encrypt, decrypt, deriveKeyFromRedacted } from './crypto'
+import { encrypt, decrypt, deriveEncryptionKey, type EncryptionKey } from './crypto'
 import {
   EncryptionKeyError,
   EncryptionFormatError,
@@ -24,11 +24,11 @@ export type EncryptedDataContainer = {
 }
 
 /**
- * 通过点分隔路径获取对象中的值
+ * Get value from object by dot-separated path
  *
- * @param obj - 要查询的对象
- * @param path - 点分隔的路径（如 "user.name"）
- * @returns 路径对应的值，路径不存在时返回 undefined
+ * @param obj - Object to query
+ * @param path - Dot-separated path (e.g., "user.name")
+ * @returns Value at path, undefined if path doesn't exist
  */
 const getValueByPath = (obj: Record<string, unknown>, path: string): unknown => {
   const keys = path.split('.')
@@ -46,11 +46,11 @@ const getValueByPath = (obj: Record<string, unknown>, path: string): unknown => 
 }
 
 /**
- * 通过点分隔路径设置对象中的值
+ * Set value in object by dot-separated path
  *
- * @param obj - 要修改的对象
- * @param path - 点分隔的路径（如 "user.name"）
- * @param value - 要设置的值
+ * @param obj - Object to modify
+ * @param path - Dot-separated path (e.g., "user.name")
+ * @param value - Value to set
  */
 const setValueByPath = (
   obj: Record<string, unknown>,
@@ -97,10 +97,10 @@ const setValueByPath = (
   })
 
 /**
- * 通过点分隔路径删除对象中的属性
+ * Delete property from object by dot-separated path
  *
- * @param obj - 要修改的对象
- * @param path - 点分隔的路径（如 "user.name"）
+ * @param obj - Object to modify
+ * @param path - Dot-separated path (e.g., "user.name")
  */
 const deleteByPath = (
   obj: Record<string, unknown>,
@@ -146,12 +146,12 @@ const deleteByPath = (
   })
 
 /**
- * 从 Schema 中提取所有标记为敏感的字段路径
+ * Extract all sensitive field paths from Schema
  *
- * 通过遍历 AST 查找所有带有 `sensitive` 注释的字段。
+ * Traverses the AST to find all fields marked with the `sensitive` annotation.
  *
- * @param schema - 要分析的 Schema
- * @returns 敏感字段路径数组（点分隔格式）
+ * @param schema - Schema to analyze
+ * @returns Array of sensitive field paths (dot-separated format)
  */
 export const getSensitiveFieldPaths = (
   schema: Schema.Schema.All,
@@ -160,47 +160,47 @@ export const getSensitiveFieldPaths = (
     try: () => {
       const paths: string[] = []
 
-      // 递归遍历 AST
+      // Recursively traverse AST
       const traverse = (ast: AST.AST, currentPath: string = ''): void => {
         if (!ast) return
 
-        // 处理 TypeLiteral 节点
+        // Handle TypeLiteral nodes
         if (ast._tag === 'TypeLiteral') {
           const typeLiteral = ast as AST.TypeLiteral
 
           for (const property of typeLiteral.propertySignatures) {
             const propertyName = property.name
 
-            // 只处理字符串属性名
+            // Only handle string property names
             if (typeof propertyName !== 'string') {
               continue
             }
 
             const childPath = currentPath ? `${currentPath}.${propertyName}` : propertyName
 
-            // 检查属性是否有敏感标记
+            // Check if property has sensitive annotation
             const annotations = property.type.annotations
             if (annotations && annotations[SENSITIVE_FIELD] === true) {
               paths.push(childPath)
             } else {
-              // 递归遍历子类型
+              // Recursively traverse child type
               traverse(property.type, childPath)
             }
           }
         }
-        // 处理 Union 节点（可能包含可选字段）
+        // Handle Union nodes (may contain optional fields)
         else if (ast._tag === 'Union') {
           const union = ast as AST.Union
           for (const type of union.types) {
             traverse(type, currentPath)
           }
         }
-        // 处理 Refinement 节点（可能包含经过修饰的类型）
+        // Handle Refinement nodes (may contain refined types)
         else if (ast._tag === 'Refinement') {
           const refinement = ast as AST.Refinement
           traverse(refinement.from, currentPath)
         }
-        // 处理 Transformation 节点（如 withDefault）
+        // Handle Transformation nodes (e.g., withDefault)
         else if (ast._tag === 'Transformation') {
           const transformation = ast as AST.Transformation
           traverse(transformation.from, currentPath)
@@ -216,55 +216,55 @@ export const getSensitiveFieldPaths = (
     },
     catch: (error) =>
       new DataValidationError({
-        message: 'getSensitiveFieldPaths: AST 遍历失败',
+        message: 'getSensitiveFieldPaths: AST traversal failed',
         field: 'schema',
         cause: error,
       }),
   }).pipe(
     Effect.catchAll((error) =>
-      Effect.logWarning('getSensitiveFieldPaths: AST 遍历部分失败', error).pipe(
+      Effect.logWarning('getSensitiveFieldPaths: AST traversal partially failed', error).pipe(
         Effect.as([] as const),
       ),
     ),
   )
 
 /**
- * 加密指定的敏感字段
+ * Encrypt specified sensitive fields
  *
- * 将对象中的敏感字段值加密，并将加密结果存储在 `_encrypted` 字段中。
- * 同时生成 HMAC 签名以验证数据完整性。
+ * Encrypts sensitive field values in the object and stores the encrypted results in the `_encrypted` field.
+ * Also generates HMAC signature to verify data integrity.
  *
- * @param data - 包含敏感字段的对象
- * @param sensitivePaths - 敏感字段路径数组（点分隔格式）
- * @param encryptionKey - Redacted 包装的加密密钥（防止意外泄露）
- * @returns 加密后的数据对象，敏感字段被移除并存储在 `_encrypted` 字段中
+ * @param data - Object containing sensitive fields
+ * @param sensitivePaths - Array of sensitive field paths (dot-separated format)
+ * @param encryptionKey - Redacted-wrapped encryption key (prevents accidental leakage)
+ * @returns Encrypted data object, sensitive fields removed and stored in `_encrypted` field
  */
 export const encryptFields = (
   data: Record<string, unknown>,
   sensitivePaths: readonly string[],
-  encryptionKey: Redacted.Redacted,
+  encryptionKey: EncryptionKey,
 ): Effect.Effect<
   Record<string, unknown>,
   EncryptionKeyError | EncryptionOperationError | DataValidationError
 > =>
   Effect.gen(function* () {
-    // 输入验证
+    // Input validation
     if (!data || typeof data !== 'object') {
       return yield* Effect.fail(
         new DataValidationError({
-          message: 'encryptFields: data 必须是一个有效的对象',
+          message: 'encryptFields: data must be a valid object',
           field: 'data',
         }),
       )
     }
 
     if (!Array.isArray(sensitivePaths) || sensitivePaths.length === 0) {
-      // 没有敏感字段需要加密，直接返回原数据
+      // No sensitive fields to encrypt, return original data
       return { ...data }
     }
 
     // Generate a single salt for this encryption operation (fixes salt reuse issue)
-    const { key: keyBuffer, salt: saltValue } = yield* deriveKeyFromRedacted(encryptionKey)
+    const { key: keyBuffer, salt: saltValue } = yield* deriveEncryptionKey(encryptionKey)
 
     const encryptedData: Record<string, EncryptedField> = {}
     const result: Record<string, unknown> = { ...data }
@@ -273,7 +273,7 @@ export const encryptFields = (
       const value = getValueByPath(data, path)
 
       if (value !== undefined && value !== null) {
-        // 确定数据类型
+        // Determine data type
         const type: 'string' | 'number' | 'boolean' | 'null' =
           typeof value === 'string'
             ? 'string'
@@ -283,17 +283,17 @@ export const encryptFields = (
                 ? 'boolean'
                 : 'null'
 
-        // 加密值（使用相同的盐值）
+        // Encrypt value (using the same salt)
         const encrypted = yield* encrypt(String(value), keyBuffer, saltValue, type)
 
         encryptedData[path] = encrypted
 
-        // 从原数据中删除敏感字段
+        // Delete sensitive field from original data
         yield* deleteByPath(result, path)
       }
     }
 
-    // 如果有加密数据，添加到结果中
+    // If there is encrypted data, add to result
     if (Object.keys(encryptedData).length > 0) {
       result['_encrypted'] = encryptedData
 
@@ -307,7 +307,7 @@ export const encryptFields = (
       hmac.update(JSON.stringify(sortedObj))
       const signature = hmac.digest('hex')
       result['_signature'] = signature
-      // 保存用于 HMAC 签名的盐值，以便解密时使用相同的密钥
+      // Save salt for HMAC signature to use same key during decryption
       result['_signatureSalt'] = saltValue.toString('hex')
     }
 
@@ -315,28 +315,28 @@ export const encryptFields = (
   })
 
 /**
- * 解密指定的敏感字段
+ * Decrypt specified sensitive fields
  *
- * 将存储在 `_encrypted` 字段中的加密数据解密，并恢复到原始位置。
- * 验证 HMAC 签名以确保数据完整性。
+ * Decrypts encrypted data stored in the `_encrypted` field and restores it to original locations.
+ * Verifies HMAC signature to ensure data integrity.
  *
- * @param data - 包含加密数据的对象
- * @param encryptionKey - Redacted 包装的加密密钥（防止意外泄露）
- * @returns 解密后的数据对象，`_encrypted` 字段被移除
+ * @param data - Object containing encrypted data
+ * @param encryptionKey - Redacted-wrapped encryption key (prevents accidental leakage)
+ * @returns Decrypted data object, `_encrypted` field removed
  */
 export const decryptFields = (
   data: Record<string, unknown>,
-  encryptionKey: Redacted.Redacted,
+  encryptionKey: EncryptionKey,
 ): Effect.Effect<
   Record<string, unknown>,
   EncryptionKeyError | EncryptionFormatError | EncryptionOperationError | DataValidationError
 > =>
   Effect.gen(function* () {
-    // 输入验证
+    // Input validation
     if (!data || typeof data !== 'object') {
       return yield* Effect.fail(
         new DataValidationError({
-          message: 'decryptFields: data 必须是一个有效的对象',
+          message: 'decryptFields: data must be a valid object',
           field: 'data',
         }),
       )
@@ -346,14 +346,14 @@ export const decryptFields = (
     const signature = data['_signature'] as string | undefined
 
     if (!encryptedData) {
-      // 没有加密数据，直接返回原数据
+      // No encrypted data, return original data
       return { ...data }
     }
 
     if (typeof encryptedData !== 'object' || Array.isArray(encryptedData)) {
       return yield* Effect.fail(
         new DataValidationError({
-          message: 'decryptFields: _encrypted 字段必须是一个对象',
+          message: 'decryptFields: _encrypted field must be an object',
           field: '_encrypted',
         }),
       )
@@ -362,7 +362,7 @@ export const decryptFields = (
     // Derive key for signature verification using the saved salt
     const signatureSalt = data['_signatureSalt'] as string | undefined
     const saltBuffer = signatureSalt ? Buffer.from(signatureSalt, 'hex') : undefined
-    const { key: keyBuffer } = yield* deriveKeyFromRedacted(encryptionKey, saltBuffer)
+    const { key: keyBuffer } = yield* deriveEncryptionKey(encryptionKey, saltBuffer)
 
     // Verify HMAC signature if present (backward compatible: skip if no signature)
     if (signature) {
@@ -408,7 +408,7 @@ export const decryptFields = (
         try: () => Buffer.from(encryptedField, 'base64').toString('utf8'),
         catch: (error) =>
           new EncryptionFormatError({
-            message: `字段 [${path}] Base64 解码失败: ${error}`,
+            message: `Field [${path}] Base64 decoding failed: ${error}`,
             operation: 'decrypt',
             cause: error,
           }),
@@ -425,7 +425,7 @@ export const decryptFields = (
           },
         catch: (error) =>
           new EncryptionFormatError({
-            message: `字段 [${path}] JSON 解析失败: ${error}`,
+            message: `Field [${path}] JSON parsing failed: ${error}`,
             operation: 'decrypt',
             cause: error,
           }),
@@ -433,8 +433,8 @@ export const decryptFields = (
 
       const salt = parsed.s ? Buffer.from(parsed.s, 'hex') : Buffer.alloc(0)
 
-      // 派生密钥（使用 Redacted 安全地提取密钥值）
-      const { key: fieldKeyBuffer } = yield* deriveKeyFromRedacted(encryptionKey, salt)
+      // Derive key (safely extract key value using Redacted)
+      const { key: fieldKeyBuffer } = yield* deriveEncryptionKey(encryptionKey, salt)
       const decrypted = yield* decrypt(encryptedField, fieldKeyBuffer)
 
       decryptedFields.push({ path, value: decrypted.data })

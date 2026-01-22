@@ -14,7 +14,7 @@ import {
 import { StorageTag } from '../types'
 import { writeFileAtomic } from '../file'
 import {
-  deriveKeyFromRedacted,
+  deriveEncryptionKey,
   encrypt,
   decrypt,
   detectEncryptionMode,
@@ -33,10 +33,10 @@ import * as Stream from 'effect/Stream'
 import * as Layer from 'effect/Layer'
 
 /**
- * 转换平台错误为配置错误
+ * Convert platform error to configuration error
  *
- * @param path - 文件路径，用于错误消息
- * @returns 错误转换函数
+ * @param path - File path, used for error message
+ * @returns Error conversion function
  */
 const convertPlatformError = (path: string): ((error: unknown) => ConfigError) => {
   return (error) => {
@@ -46,7 +46,7 @@ const convertPlatformError = (path: string): ((error: unknown) => ConfigError) =
 
     if (error._tag === 'SystemError' && error.reason === 'NotFound') {
       return new FileNotFoundError({
-        message: `文件不存在: ${error}`,
+        message: `File not found: ${error}`,
         path,
         cause: error,
       })
@@ -54,7 +54,7 @@ const convertPlatformError = (path: string): ((error: unknown) => ConfigError) =
 
     if (error._tag === 'SystemError' && error.reason === 'PermissionDenied') {
       return new PermissionDeniedError({
-        message: `权限不足: ${error}`,
+        message: `Permission denied: ${error}`,
         path,
         cause: error,
       })
@@ -69,36 +69,36 @@ export interface FileSystemStorageConfig {
 }
 
 /**
- * 文件系统存储实现
+ * File system storage implementation
  *
- * 使用文件系统作为配置存储后端。
- * 支持加密、Schema 验证、迁移和文件监听。
+ * Uses file system as configuration storage backend.
+ * Supports encryption, Schema validation, migration, and file watching.
  */
 export class FileSystemStorage<T extends Record<string, unknown>> implements Storage<
   T,
   FileSystemInterface | PathInterface
 > {
-  /** 存储配置 */
+  /** Storage configuration */
   readonly config: FileSystemStorageConfig
 
   /**
-   * 创建文件系统存储实例
+   * Create file system storage instance
    *
-   * @param config - 存储配置
+   * @param config - Storage configuration
    */
   constructor(config: FileSystemStorageConfig) {
     this.config = config
   }
 
   /**
-   * 从文件加载配置
+   * Load configuration from file
    *
-   * 读取并解析配置文件，支持解密、Schema 验证和迁移。
+   * Reads and parses configuration file, supports decryption, Schema validation, and migration.
    *
-   * @param defaults - 默认配置值，文件不存在时使用
-   * @param schema - 可选的配置验证 Schema
-   * @param options - 配置选项
-   * @returns 加载的配置数据
+   * @param defaults - Default configuration values, used when file doesn't exist
+   * @param schema - Optional configuration validation Schema
+   * @param options - Configuration options
+   * @returns Loaded configuration data
    */
   readonly load = (
     defaults: T,
@@ -131,17 +131,20 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
           const { s } = yield* parseJsonObject<{ s: string; i: string; a: string; d: string }>(json)
           const salt = Buffer.from(s, 'hex')
 
-          const { key: keyBuffer } = yield* deriveKeyFromRedacted(options.encryptionKey, salt)
+          const { key: keyBuffer } = yield* deriveEncryptionKey(options.encryptionKey, salt)
           const decrypted = yield* decrypt(encryptedPayload, keyBuffer)
           content = String(decrypted.data)
         } else if (mode === 'field') {
           const decrypted = yield* decryptFields(encryptedData, options.encryptionKey)
           parsed = decrypted as Record<string, unknown>
-          content = yield* jsonSerialize(parsed, `序列化解密数据失败 [${configPath}]`)
+          content = yield* jsonSerialize(
+            parsed,
+            `Failed to serialize decrypted data [${configPath}]`,
+          )
         } else {
           return yield* Effect.fail(
             new EncryptionFormatError({
-              message: '加密数据格式无效',
+              message: 'Invalid encrypted data format',
               operation: 'decrypt',
               cause: undefined,
             }),
@@ -173,13 +176,13 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
   }
 
   /**
-   * 保存配置到文件
+   * Save configuration to file
    *
-   * 将配置序列化、加密（如果配置了密钥）并写入文件。
+   * Serializes configuration, encrypts (if key configured), and writes to file.
    *
-   * @param config - 要保存的配置对象
-   * @param options - 配置选项
-   * @returns 保存操作完成后的 Effect
+   * @param config - Configuration object to save
+   * @param options - Configuration options
+   * @returns Effect after save operation completes
    */
   readonly save = (
     config: T,
@@ -195,7 +198,11 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
       if (options?.serialize) {
         content = yield* options.serialize(config)
       } else {
-        content = yield* jsonSerialize(config, `序列化配置失败 [${configPath}]`, 2)
+        content = yield* jsonSerialize(
+          config,
+          `Failed to serialize configuration [${configPath}]`,
+          2,
+        )
       }
 
       if (options?.encryptionKey !== undefined) {
@@ -212,9 +219,13 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
             configVersion: options.configVersion,
           })
 
-          content = yield* jsonSerialize(container, `序列化加密数据失败 [${configPath}]`, 2)
+          content = yield* jsonSerialize(
+            container,
+            `Failed to serialize encrypted data [${configPath}]`,
+            2,
+          )
         } else {
-          const { key: keyBuffer, salt: saltValue } = yield* deriveKeyFromRedacted(
+          const { key: keyBuffer, salt: saltValue } = yield* deriveEncryptionKey(
             options.encryptionKey,
           )
           const encrypted = yield* encrypt(content, keyBuffer, saltValue)
@@ -225,7 +236,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
 
           content = yield* jsonSerialize(
             encryptedContainer,
-            `序列化加密数据失败 [${configPath}]`,
+            `Failed to serialize encrypted data [${configPath}]`,
             2,
           )
         }
@@ -239,11 +250,11 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
   }
 
   /**
-   * 监听配置文件变更
+   * Watch for configuration file changes
    *
-   * 创建一个文件监听流，当配置文件被修改时触发事件。
+   * Creates a file watching stream that triggers events when configuration file is modified.
    *
-   * @returns 文件变更事件 Stream
+   * @returns File change event Stream
    */
   readonly watch = (): Stream.Stream<WatchEvent, ConfigError, FileSystemInterface> => {
     const configPath = this.config.configPath
@@ -254,7 +265,7 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
         Stream.mapError(
           (error) =>
             new FileWatchError({
-              message: `文件监听失败: ${String(error)}`,
+              message: `File watch failed: ${String(error)}`,
               path: configPath,
               cause: error,
             }),
@@ -265,11 +276,11 @@ export class FileSystemStorage<T extends Record<string, unknown>> implements Sto
 }
 
 /**
- * 创建文件系统存储服务的 Layer
+ * Create file system storage service Layer
  *
- * @template T - 配置类型
- * @param options - 配置选项
- * @returns 存储服务的 Layer
+ * @template T - Configuration type
+ * @param options - Configuration options
+ * @returns Layer for storage service
  */
 export const FileSystemStorageLive = <T extends Record<string, unknown>>(
   options: ConfigOptions<T>,

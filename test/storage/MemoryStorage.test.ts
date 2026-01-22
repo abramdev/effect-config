@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it, expect } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
@@ -15,9 +15,8 @@ describe('MemoryStorage', () => {
   })
 
   it('should merge initial config with defaults', async () => {
-    const storage = new MemoryStorage<{ existing: string; default: string }>({
-      existing: 'value',
-    })
+    const storage = new MemoryStorage<{ existing: string; default: string }>()
+    await Effect.runPromise(storage.save({ existing: 'value' } as any))
     const defaults = { default: 'value' } as any
 
     const result = await Effect.runPromise(storage.load(defaults))
@@ -26,9 +25,8 @@ describe('MemoryStorage', () => {
   })
 
   it('should override defaults with initial config', async () => {
-    const storage = new MemoryStorage<{ key: string }>({
-      key: 'initial',
-    })
+    const storage = new MemoryStorage<{ key: string }>()
+    await Effect.runPromise(storage.save({ key: 'initial' }))
     const defaults = { key: 'default' }
 
     const result = await Effect.runPromise(storage.load(defaults))
@@ -47,10 +45,8 @@ describe('MemoryStorage', () => {
   })
 
   it('should update internal config on save', async () => {
-    const storage = new MemoryStorage<{ key1: string; key2: string }>({
-      key1: 'old',
-    })
-
+    const storage = new MemoryStorage<{ key1: string; key2: string }>()
+    await Effect.runPromise(storage.save({ key1: 'old' } as any))
     await Effect.runPromise(storage.save({ key1: 'new', key2: 'value' } as any))
     const result = await Effect.runPromise(storage.load({} as any))
 
@@ -63,10 +59,8 @@ describe('MemoryStorage', () => {
       count: Schema.Number,
     })
 
-    const storage = new MemoryStorage<{ key: string; count: number }>({
-      key: 'internal',
-      count: 10,
-    })
+    const storage = new MemoryStorage<{ key: string; count: number }>()
+    await Effect.runPromise(storage.save({ key: 'internal', count: 10 }))
 
     const result = await Effect.runPromise(storage.load({} as any, TestSchema))
 
@@ -76,7 +70,7 @@ describe('MemoryStorage', () => {
   it('should return void and never fail on save', async () => {
     const storage = new MemoryStorage<{ key: string }>()
 
-    // 这是一个类型检查测试，验证 save 返回 Effect.Effect<void, never>
+    // This is a type check test, verifies save returns Effect.Effect<void, never>
     const saveEffect = storage.save({ key: 'value' }) as Effect.Effect<void, never>
 
     await Effect.runPromise(saveEffect)
@@ -104,7 +98,7 @@ describe('MemoryStorage', () => {
     const storage = new MemoryStorage<{ key: string }>()
     const stream = storage.watch()
 
-    // Stream.empty 应该立即结束
+    // Stream.empty should end immediately
     const result = await Effect.runPromise(Stream.runCollect(stream))
 
     expect(Array.from(result)).toEqual([])

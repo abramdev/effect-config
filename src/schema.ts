@@ -3,13 +3,13 @@ import * as AST from 'effect/SchemaAST'
 import { DEFAULT_VERSION_FIELD } from './migration'
 
 /**
- * 为 Schema 添加版本字段
+ * Add version field to Schema
  *
- * @template T - 原始 Schema 类型
- * @param baseSchema - 基础 Schema
- * @param versions - 可用的版本列表
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 带有版本字段的 Schema
+ * @template T - Original Schema type
+ * @param baseSchema - Base Schema
+ * @param versions - List of available versions
+ * @param versionField - Version field name (default: '_version')
+ * @returns Schema with version field
  */
 export const addVersionField = <T extends Record<string, unknown>>(
   baseSchema: Schema.Schema<T>,
@@ -22,11 +22,11 @@ export const addVersionField = <T extends Record<string, unknown>>(
 }
 
 /**
- * 创建版本约束 Schema
+ * Create version constraint Schema
  *
- * @param version - 版本号
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 版本字段的 Schema
+ * @param version - Version number
+ * @param versionField - Version field name (default: '_version')
+ * @returns Schema of version field
  */
 export const createVersionConstraintSchema = (
   version: string | number,
@@ -38,12 +38,12 @@ export const createVersionConstraintSchema = (
 }
 
 /**
- * 合并版本字段到 Schema
+ * Merge version field into Schema
  *
- * @template T - 原始 Schema 类型
- * @param baseSchema - 基础 Schema
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 带有版本字段的 Schema
+ * @template T - Original Schema type
+ * @param baseSchema - Base Schema
+ * @param versionField - Version field name (default: '_version')
+ * @returns Schema with version field
  */
 export const mergeVersionField = <T extends Record<string, unknown>>(
   baseSchema: Schema.Schema<T>,
@@ -56,24 +56,24 @@ export const mergeVersionField = <T extends Record<string, unknown>>(
 }
 
 /**
- * 从版本化 Schema 中提取基础 Schema
+ * Extract base Schema from versioned Schema
  *
- * 注意：此函数通过操作 AST 实现，可能在未来的 Effect Schema 版本中失效。
- * 推荐的做法是保留原始的基础 Schema，而不是尝试从版本化 Schema 中提取。
+ * Note: This function works by manipulating AST and may fail in future Effect Schema versions.
+ * Recommended practice is to keep original base Schema instead of trying to extract from versioned Schema.
  *
- * @template T - 版本化 Schema 类型
- * @param versionedSchema - 带有版本字段的 Schema
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 移除版本字段后的 Schema
+ * @template T - Versioned Schema type
+ * @param versionedSchema - Schema with version field
+ * @param versionField - Version field name (default: '_version')
+ * @returns Schema with version field removed
  *
  * @example
  * ```ts
- * // 推荐的做法
+ * // Recommended practice
  * const baseSchema = Schema.Struct({ name: Schema.String })
  * const versioned = addVersionField(baseSchema, ['1', '2'])
- * // 保留 baseSchema 的引用，而不是尝试从 versioned 中提取
+ * // Keep reference to baseSchema instead of trying to extract from versioned
  *
- * // 如果必须提取，使用此函数
+ * // If must extract, use this function
  * const extracted = extractBaseSchema(versioned)
  * ```
  */
@@ -83,29 +83,29 @@ export const extractBaseSchema = <T extends Record<string, unknown>>(
 ): Schema.Schema<Omit<T, typeof versionField>> => {
   const ast = versionedSchema.ast
 
-  // 检查是否是 TypeLiteral
+  // Check if TypeLiteral
   if (ast._tag !== 'TypeLiteral') {
-    // 回退到原始 Schema，避免抛出异常。
+    // Fallback to original Schema to avoid throwing exception
     return versionedSchema as unknown as Schema.Schema<Omit<T, typeof versionField>>
   }
 
-  // 使用 AST.omit 来移除版本字段
+  // Use AST.omit to remove version field
   const newAst = AST.omit(ast, [versionField])
 
-  // 返回新的 Schema
+  // Return new Schema
   return Schema.make(newAst) as Schema.Schema<Omit<T, typeof versionField>>
 }
 
 /**
- * 创建多版本 Schema 映射
+ * Create multi-version Schema mapping
  *
- * @template T - 配置类型
- * @param schemas - 版本到 Schema 的映射
- * @param versionField - 版本字段名（默认：'_version'）
- * @returns 版本 Schema 映射
+ * @template T - Configuration type
+ * @param schemas - Mapping from version to Schema
+ * @param versionField - Version field name (default: '_version')
+ * @returns Version Schema mapping
  */
 export const createVersionSchemas = <T extends Record<string, unknown>>(
-  schemas: Record<string | number, Schema.Schema<Partial<T>>>,
+  schemas: Record<string | number, Schema.Schema<Partial<T>> | any>,
   versionField: string = DEFAULT_VERSION_FIELD,
 ): Record<string | number, Schema.Schema<T>> => {
   const result: Record<string | number, Schema.Schema<T>> = {}

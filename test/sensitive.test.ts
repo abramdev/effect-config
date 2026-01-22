@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it, expect } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Redacted from 'effect/Redacted'
@@ -9,10 +9,11 @@ import {
   decryptFields,
 } from '../src/sensitive'
 import { EncryptionKeyError, EncryptionFormatError, EncryptionOperationError } from '../src/errors'
+import type { EncryptionKey } from '../src/crypto'
 
 describe('fieldCrypto', () => {
   describe('annotations', () => {
-    it('应该为 Schema 添加敏感标记', () => {
+    it('should add sensitive annotation to Schema', () => {
       const schema = Schema.Struct({
         apiKey: Schema.String.annotations({ [SENSITIVE_FIELD]: true }),
         theme: Schema.String,
@@ -26,7 +27,7 @@ describe('fieldCrypto', () => {
   })
 
   describe('getSensitiveFieldPaths', () => {
-    it('应该识别顶层敏感字段', async () => {
+    it('should identify top-level sensitive fields', async () => {
       const schema = Schema.Struct({
         apiKey: Schema.String.annotations({ [SENSITIVE_FIELD]: true }),
         theme: Schema.String,
@@ -36,7 +37,7 @@ describe('fieldCrypto', () => {
       expect(paths).toEqual(['apiKey'])
     })
 
-    it('应该识别嵌套敏感字段', async () => {
+    it('should identify nested sensitive fields', async () => {
       const schema = Schema.Struct({
         theme: Schema.String,
         database: Schema.Struct({
@@ -49,7 +50,7 @@ describe('fieldCrypto', () => {
       expect(paths).toEqual(['database.password'])
     })
 
-    it('应该识别多个敏感字段', async () => {
+    it('should identify multiple sensitive fields', async () => {
       const schema = Schema.Struct({
         apiKey: Schema.String.annotations({ [SENSITIVE_FIELD]: true }),
         secret: Schema.String.annotations({ [SENSITIVE_FIELD]: true }),
@@ -63,7 +64,7 @@ describe('fieldCrypto', () => {
       expect(paths).toEqual(['apiKey', 'secret', 'database.password'])
     })
 
-    it('空 Schema 应该返回空数组', async () => {
+    it('should return empty array for Schema without sensitive fields', async () => {
       const schema = Schema.Struct({
         theme: Schema.String,
         language: Schema.String,
@@ -75,7 +76,7 @@ describe('fieldCrypto', () => {
   })
 
   describe('encryptFields', () => {
-    it('应该加密指定的敏感字段', async () => {
+    it('should encrypt specified sensitive fields', async () => {
       const encryptionKey = Redacted.make('test-encryption-key')
       const originalData = {
         theme: 'dark',
@@ -92,12 +93,12 @@ describe('fieldCrypto', () => {
       expect(result.theme).toBe('dark')
       expect(result.language).toBe('zh-CN')
       expect(result.apiKey).toBeUndefined()
-      expect(result['_encrypted']).toBeDefined()
-      expect(result['_encrypted']?.['apiKey']).toBeDefined()
-      expect(typeof result['_encrypted']?.['apiKey']).toBe('string')
+      expect((result as any)['_encrypted']).toBeDefined()
+      expect((result as any)['_encrypted']?.['apiKey']).toBeDefined()
+      expect(typeof (result as any)['_encrypted']?.['apiKey']).toBe('string')
 
-      // 验证加密数据格式: base64 编码的 JSON 字符串
-      const encryptedValue = result['_encrypted']?.['apiKey']
+      // Verify encrypted data format: base64 encoded JSON string
+      const encryptedValue = (result as any)['_encrypted']?.['apiKey']
       const decoded = Buffer.from(encryptedValue as string, 'base64').toString('utf8')
       const parsed = JSON.parse(decoded)
       expect(parsed.s).toBeDefined()
@@ -105,12 +106,12 @@ describe('fieldCrypto', () => {
       expect(parsed.a).toBeDefined()
       expect(parsed.d).toBeDefined()
 
-      // 验证解密后的值等于原始值
+      // Verify decrypted value equals original value
       const decrypted = await Effect.runPromise(decryptFields(result, encryptionKey))
       expect(decrypted.apiKey).toBe(originalData.apiKey)
     })
 
-    it('应该加密嵌套敏感字段', async () => {
+    it('should encrypt nested sensitive fields', async () => {
       const encryptionKey = Redacted.make('test-encryption-key')
       const originalData = {
         theme: 'dark',
@@ -131,10 +132,10 @@ describe('fieldCrypto', () => {
       expect((result as any).database.host).toBe('localhost')
       expect((result as any).database.port).toBe(5432)
       expect((result as any).database.password).toBeUndefined()
-      expect(result['_encrypted']?.['database.password']).toBeDefined()
+      expect((result as any)['_encrypted']?.['database.password']).toBeDefined()
     })
 
-    it('不存在的字段不应该加密', async () => {
+    it('should not encrypt nonexistent fields', async () => {
       const data = {
         theme: 'dark',
       }
@@ -148,7 +149,7 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeUndefined()
     })
 
-    it('没有敏感字段时应该保持原样', async () => {
+    it('should keep original data when no sensitive fields', async () => {
       const data = {
         theme: 'dark',
         language: 'zh-CN',
@@ -164,7 +165,7 @@ describe('fieldCrypto', () => {
   })
 
   describe('decryptFields', () => {
-    it('应该解密指定的敏感字段', async () => {
+    it('should decrypt specified sensitive fields', async () => {
       const encryptionKey = Redacted.make('test-encryption-key')
 
       const result = await Effect.runPromise(
@@ -192,7 +193,7 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeUndefined()
     })
 
-    it('应该解密嵌套敏感字段', async () => {
+    it('should decrypt nested sensitive fields', async () => {
       const encryptionKey = Redacted.make('test-encryption-key')
 
       const result = await Effect.runPromise(
@@ -224,7 +225,7 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeUndefined()
     })
 
-    it('没有加密数据时应该保持原样', async () => {
+    it('should keep original data when no encrypted data', async () => {
       const data = {
         theme: 'dark',
         language: 'zh-CN',
@@ -237,7 +238,7 @@ describe('fieldCrypto', () => {
       expect(result).toEqual(data)
     })
 
-    it('应该正确解密多个敏感字段', async () => {
+    it('should correctly decrypt multiple sensitive fields', async () => {
       const encryptionKey = Redacted.make('test-encryption-key')
 
       const result = await Effect.runPromise(
@@ -267,7 +268,7 @@ describe('fieldCrypto', () => {
   })
 
   describe('encryption/decryption roundtrip', () => {
-    it('应该能够加密和解密相同的数据', async () => {
+    it('should be able to encrypt and decrypt the same data', async () => {
       const originalData = {
         theme: 'dark',
         language: 'zh-CN',
@@ -303,7 +304,7 @@ describe('fieldCrypto', () => {
       expect((finalData as any).database.password).toBe((originalData as any).database.password)
     })
 
-    it('应该正确处理中文敏感数据', async () => {
+    it('should correctly handle Chinese sensitive data', async () => {
       const originalData = {
         username: '测试用户',
         password: '测试密码',
@@ -330,8 +331,8 @@ describe('fieldCrypto', () => {
     })
   })
 
-  describe('Uint8Array 密钥测试', () => {
-    it('应该使用 Uint8Array 密钥加密字段', async () => {
+  describe('Uint8Array key tests', () => {
+    it('should use Uint8Array key to encrypt fields', async () => {
       const data = {
         theme: 'dark',
         apiKey: 'secret-key-123',
@@ -342,7 +343,7 @@ describe('fieldCrypto', () => {
       for (let i = 0; i < 32; i++) {
         keyArray[i] = i
       }
-      const encryptionKey = Redacted.make(keyArray)
+      const encryptionKey = keyArray as EncryptionKey
 
       const result = await Effect.runPromise(encryptFields(data, ['apiKey'], encryptionKey))
       const decrypted = await Effect.runPromise(decryptFields(result, encryptionKey))
@@ -354,18 +355,18 @@ describe('fieldCrypto', () => {
       expect(decrypted.language).toBe('zh-CN')
     })
 
-    it('应该使用 Uint8Array 密钥加密多个字段', async () => {
+    it('should use Uint8Array key to encrypt multiple fields', async () => {
       const data = {
-        theme: 'dark',
         apiKey: 'key-1',
         secret: 'key-2',
+        language: 'zh-CN',
       }
 
       const keyArray = new Uint8Array(32)
       for (let i = 0; i < 32; i++) {
         keyArray[i] = i
       }
-      const encryptionKey = Redacted.make(keyArray)
+      const encryptionKey: EncryptionKey = keyArray
 
       const result = await Effect.runPromise(
         encryptFields(data, ['apiKey', 'secret'], encryptionKey),
@@ -378,12 +379,12 @@ describe('fieldCrypto', () => {
       expect(decrypted.secret).toBe('key-2')
     })
 
-    it('应该使用 Uint8Array 密钥加密嵌套字段', async () => {
+    it('should use Uint8Array key to encrypt nested fields', async () => {
       const keyArray = new Uint8Array(32)
       for (let i = 0; i < 32; i++) {
         keyArray[i] = i
       }
-      const encryptionKey = Redacted.make(keyArray)
+      const encryptionKey: EncryptionKey = keyArray
 
       const originalData = {
         theme: 'dark',
@@ -405,15 +406,14 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeDefined()
 
       const decrypted = await Effect.runPromise(decryptFields(result, encryptionKey))
-
       expect((decrypted as any).database.host).toBe('localhost')
       expect((decrypted as any).database.port).toBe(5432)
       expect((decrypted as any).database.password).toBe('secure-password')
     })
   })
 
-  describe('类型保真测试', () => {
-    it('应该正确还原 number 类型', async () => {
+  describe('Type fidelity tests', () => {
+    it('should correctly restore number type', async () => {
       const encryptionKey = Redacted.make('test-key')
       const originalData = {
         theme: 'dark',
@@ -439,7 +439,7 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeUndefined()
     })
 
-    it('应该正确还原 boolean 类型', async () => {
+    it('should correctly restore boolean type', async () => {
       const encryptionKey = Redacted.make('test-key')
       const originalData = {
         enabled: true,
@@ -463,7 +463,7 @@ describe('fieldCrypto', () => {
       expect(result['_encrypted']).toBeUndefined()
     })
 
-    it('应该正确还原多个不同类型的字段', async () => {
+    it('should correctly restore multiple different type fields', async () => {
       const encryptionKey = Redacted.make('test-key')
       const originalData = {
         name: 'app-name',
@@ -498,8 +498,8 @@ describe('fieldCrypto', () => {
     })
   })
 
-  describe('安全完整性测试', () => {
-    it('应该拒绝被篡改的加密数据', async () => {
+  describe('Security integrity tests', () => {
+    it('should reject tampered encrypted data', async () => {
       const encryptionKey = Redacted.make('test-key')
       const originalData = {
         theme: 'dark',
@@ -511,8 +511,10 @@ describe('fieldCrypto', () => {
       )
 
       const tampered = { ...encrypted }
-      const originalEncrypted = tampered._encrypted?.['apiKey']
-      tampered._encrypted = { apiKey: (originalEncrypted as string).slice(0, -10) + 'invalid' }
+      const originalEncrypted = (tampered as any)._encrypted?.['apiKey']
+      ;(tampered as any)._encrypted = {
+        apiKey: (originalEncrypted as string).slice(0, -10) + 'invalid',
+      }
 
       const result = await Effect.runPromise(Effect.either(decryptFields(tampered, encryptionKey)))
 
@@ -526,7 +528,7 @@ describe('fieldCrypto', () => {
       }
     })
 
-    it('应该拒绝无效的 base64 数据', async () => {
+    it('should reject invalid base64 data', async () => {
       const encryptionKey = Redacted.make('test-key')
       const data = {
         _encrypted: { apiKey: 'invalid-base64!!!' },
@@ -542,11 +544,11 @@ describe('fieldCrypto', () => {
             result.left instanceof EncryptionFormatError ||
             result.left instanceof EncryptionOperationError,
         ).toBe(true)
-        expect(result.left.message).toContain('失败')
+        expect(result.left.message).toContain('failed')
       }
     })
 
-    it('应该拒绝缺少必需字段的加密数据', async () => {
+    it('should reject encrypted data missing required fields', async () => {
       const encryptionKey = Redacted.make('test-key')
       const invalidEncrypted = Buffer.from(JSON.stringify({ s: 'aa', i: 'bb' })).toString('base64')
       const data = {

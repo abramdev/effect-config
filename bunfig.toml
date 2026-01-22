@@ -6,16 +6,16 @@ target = "node"
 format = "esm"
 
 [test]
-# 覆盖率报告格式：文本输出、LCOV（用于CI工具）
+# Coverage report format: text output, LCOV (for CI tools)
 coverageReporter = ["text", "lcov"]
 
-# 跳过测试文件本身，不计入覆盖率统计
+# Skip test files themselves, exclude from coverage statistics
 coverageSkipTestFiles = true
 
-# 忽略 sourcemaps 进行覆盖率分析
+# Ignore sourcemaps for coverage analysis
 coverageIgnoreSourcemaps = true
 
-# 忽略的路径模式
+# Path patterns to ignore
 coveragePathIgnorePatterns = [
   "node_modules/**",
   "dist/**",

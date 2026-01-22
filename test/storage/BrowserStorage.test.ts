@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
+import { describe, it, expect, beforeEach } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
 import { makeBrowserStorage } from '../../src/storage/BrowserStorage'
 import type { WebStorage } from '../../src/storage/BrowserStorage'
 import {
-  BrowserStorageUnavailableError,
   BrowserStorageQuotaExceededError,
   BrowserStorageAccessDeniedError,
   BrowserStorageWatchError,
@@ -124,9 +123,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        storage.load({ theme: 'light', fontSize: 14 } as any),
-      )
+      const result = await Effect.runPromise(storage.load({ theme: 'light', fontSize: 14 } as any))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 16 })
     })
@@ -140,9 +137,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        storage.load({ theme: 'light', fontSize: 14 } as any),
-      )
+      const result = await Effect.runPromise(storage.load({ theme: 'light', fontSize: 14 } as any))
 
       expect(result).toEqual({ theme: 'light', fontSize: 14 })
     })
@@ -158,9 +153,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        storage.load({ theme: 'light', fontSize: 14 } as any),
-      )
+      const result = await Effect.runPromise(storage.load({ theme: 'light', fontSize: 14 } as any))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 14 })
     })
@@ -248,7 +241,7 @@ describe('BrowserStorage', () => {
       )
 
       await Effect.runPromise(
-        storage.save({ theme: 'dark', fontSize: 16 } as any, { schema }),
+        storage.save({ theme: 'dark', fontSize: 16 } as any, { schema: schema as any }),
       )
 
       const stored = mockStorage.getItem('test-config')
@@ -267,9 +260,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
     })
@@ -285,9 +276,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
@@ -306,9 +295,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
@@ -327,9 +314,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(Stream.runCollect(storage.watch())),
-      )
+      const result = await Effect.runPromise(Effect.either(Stream.runCollect(storage.watch())))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
@@ -350,14 +335,12 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageQuotaExceededError)
-        expect(result.left.storageType).toBe('sessionStorage')
+        expect((result.left as any).storageType).toBe('sessionStorage')
       }
     })
 
@@ -372,9 +355,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
@@ -393,9 +374,7 @@ describe('BrowserStorage', () => {
         getMockStorage as any,
       )
 
-      const result = await Effect.runPromise(
-        Effect.either(storage.save({ theme: 'dark' } as any)),
-      )
+      const result = await Effect.runPromise(Effect.either(storage.save({ theme: 'dark' } as any)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
@@ -421,9 +400,7 @@ describe('BrowserStorage', () => {
       await Effect.runPromise(storage.save({ theme: 'dark', fontSize: 16 } as any))
 
       // Load
-      const result = await Effect.runPromise(
-        storage.load({ theme: 'light', fontSize: 12 } as any),
-      )
+      const result = await Effect.runPromise(storage.load({ theme: 'light', fontSize: 12 } as any))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 16 })
     })

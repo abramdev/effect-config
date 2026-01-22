@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it, expect } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import {
@@ -53,8 +53,10 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(ConfigValidationError)
-        expect(result.left.key).toBe('nested')
-        expect(result.left.message).toContain('必须是扁平结构')
+        if (result.left._tag === 'ConfigValidationError') {
+          expect(result.left.key).toBe('nested')
+          expect(result.left.message).toContain('must be flat')
+        }
       }
     })
 
@@ -68,7 +70,9 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(ConfigValidationError)
-        expect(result.left.key).toBe('array')
+        if (result.left._tag === 'ConfigValidationError') {
+          expect(result.left.key).toBe('array')
+        }
       }
     })
 
@@ -84,8 +88,12 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(ConfigValidationErrors)
-        expect(result.left.errors).toHaveLength(2)
-        expect(result.left.errors.map((e) => e.key)).toEqual(expect.arrayContaining(['nested1', 'nested2']))
+        if (result.left._tag === 'ConfigValidationErrors') {
+          expect(result.left.errors).toHaveLength(2)
+          expect(result.left.errors.map((e) => e.key)).toEqual(
+            expect.arrayContaining(['nested1', 'nested2']),
+          )
+        }
       }
     })
 
@@ -104,7 +112,9 @@ describe('validation', () => {
     const booleanSchema = Schema.Boolean
 
     it('should pass for correct type', async () => {
-      const result = await Effect.runPromise(Effect.either(validateType('key', 'value', stringSchema)))
+      const result = await Effect.runPromise(
+        Effect.either(validateType('key', 'value', stringSchema)),
+      )
 
       expect(result._tag).toBe('Right')
     })
@@ -116,7 +126,9 @@ describe('validation', () => {
     })
 
     it('should pass for boolean', async () => {
-      const result = await Effect.runPromise(Effect.either(validateType('enabled', true, booleanSchema)))
+      const result = await Effect.runPromise(
+        Effect.either(validateType('enabled', true, booleanSchema)),
+      )
 
       expect(result._tag).toBe('Right')
     })
@@ -130,7 +142,7 @@ describe('validation', () => {
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(TypeValidationError)
         expect(result.left.key).toBe('key')
-        expect(result.left.message).toContain('类型应为')
+        expect(result.left.message).toContain('expected type')
         expect(result.left.actualValue).toBe(123)
       }
     })
@@ -148,9 +160,7 @@ describe('validation', () => {
     })
 
     it('should handle null values', async () => {
-      const result = await Effect.runPromise(
-        Effect.either(validateType('key', null, stringSchema)),
-      )
+      const result = await Effect.runPromise(Effect.either(validateType('key', null, stringSchema)))
 
       expect(result._tag).toBe('Left')
     })
@@ -166,10 +176,15 @@ describe('validation', () => {
 
   describe('validateTypes', () => {
     it('should pass for all valid types', async () => {
-      const validations = [
-        { key: 'name', value: 'John', schema: Schema.String },
-        { key: 'age', value: 30, schema: Schema.Number },
-        { key: 'active', value: true, schema: Schema.Boolean },
+      const validations: Array<{
+        key: string
+        value: unknown
+        schema: Schema.Schema<unknown>
+        expectedType?: string
+      }> = [
+        { key: 'name', value: 'John', schema: Schema.String as Schema.Schema<unknown> },
+        { key: 'age', value: 30, schema: Schema.Number as Schema.Schema<unknown> },
+        { key: 'active', value: true, schema: Schema.Boolean as Schema.Schema<unknown> },
       ]
 
       const result = await Effect.runPromise(Effect.either(validateTypes(validations)))
@@ -178,10 +193,25 @@ describe('validation', () => {
     })
 
     it('should collect multiple type errors', async () => {
-      const validations = [
-        { key: 'name', value: 123, schema: Schema.String, expectedType: 'string' },
-        { key: 'age', value: '30', schema: Schema.Number, expectedType: 'number' },
-        { key: 'valid', value: true, schema: Schema.Boolean },
+      const validations: Array<{
+        key: string
+        value: unknown
+        schema: Schema.Schema<unknown>
+        expectedType?: string
+      }> = [
+        {
+          key: 'name',
+          value: 123,
+          schema: Schema.String as Schema.Schema<unknown>,
+          expectedType: 'string',
+        },
+        {
+          key: 'age',
+          value: '30',
+          schema: Schema.Number as Schema.Schema<unknown>,
+          expectedType: 'number',
+        },
+        { key: 'valid', value: true, schema: Schema.Boolean as Schema.Schema<unknown> },
       ]
 
       const result = await Effect.runPromise(Effect.either(validateTypes(validations)))
@@ -189,8 +219,10 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(ConfigValidationErrors)
-        expect(result.left.errors).toHaveLength(2)
-        expect(result.left.errors.map((e) => e.key)).toEqual(['name', 'age'])
+        if (result.left._tag === 'ConfigValidationErrors') {
+          expect(result.left.errors).toHaveLength(2)
+          expect(result.left.errors.map((e) => e.key)).toEqual(['name', 'age'])
+        }
       }
     })
 
@@ -201,17 +233,24 @@ describe('validation', () => {
     })
 
     it('should fail when all validations fail', async () => {
-      const validations = [
-        { key: 'a', value: 1, schema: Schema.String },
-        { key: 'b', value: 2, schema: Schema.String },
-        { key: 'c', value: 3, schema: Schema.String },
+      const validations: Array<{
+        key: string
+        value: unknown
+        schema: Schema.Schema<unknown>
+        expectedType?: string
+      }> = [
+        { key: 'a', value: 1, schema: Schema.String as Schema.Schema<unknown> },
+        { key: 'b', value: 2, schema: Schema.String as Schema.Schema<unknown> },
+        { key: 'c', value: 3, schema: Schema.String as Schema.Schema<unknown> },
       ]
 
       const result = await Effect.runPromise(Effect.either(validateTypes(validations)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
-        expect(result.left.errors).toHaveLength(3)
+        if (result.left._tag === 'ConfigValidationErrors') {
+          expect(result.left.errors).toHaveLength(3)
+        }
       }
     })
   })
@@ -250,8 +289,10 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(RequiredFieldError)
-        expect(result.left.key).toBe('age')
-        expect(result.left.message).toContain('必填字段')
+        if (result.left._tag === 'RequiredFieldError') {
+          expect(result.left.key).toBe('age')
+          expect(result.left.message).toContain('Required field')
+        }
       }
     })
 
@@ -266,7 +307,9 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(RequiredFieldError)
-        expect(result.left.key).toBe('age')
+        if (result.left._tag === 'RequiredFieldError') {
+          expect(result.left.key).toBe('age')
+        }
       }
     })
 
@@ -292,8 +335,12 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(ConfigValidationErrors)
-        expect(result.left.errors).toHaveLength(2)
-        expect(result.left.errors.map((e) => e.key)).toEqual(expect.arrayContaining(['age', 'email']))
+        if (result.left._tag === 'ConfigValidationErrors') {
+          expect(result.left.errors).toHaveLength(2)
+          expect(result.left.errors.map((e) => e.key)).toEqual(
+            expect.arrayContaining(['age', 'email']),
+          )
+        }
       }
     })
 
@@ -319,7 +366,9 @@ describe('validation', () => {
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(RequiredFieldError)
-        expect(result.left.key).toBe('name')
+        if (result.left._tag === 'RequiredFieldError') {
+          expect(result.left.key).toBe('name')
+        }
       }
     })
   })
@@ -352,7 +401,7 @@ describe('validation', () => {
     })
 
     it('should fail validation with schema for invalid data', async () => {
-      const config = { name: 'John', age: '30' }
+      const config = { name: 'John', age: '30' } as never
       const schema = Schema.Struct({
         name: Schema.String,
         age: Schema.Number,
@@ -366,7 +415,7 @@ describe('validation', () => {
     })
 
     it('should include config path in error message', async () => {
-      const config = { name: 'John' }
+      const config = { name: 'John' } as never
       const schema = Schema.Struct({
         name: Schema.String,
         age: Schema.Number,
@@ -439,7 +488,9 @@ describe('validation', () => {
         value: Schema.NumberFromString,
       })
 
-      const result = await Effect.runPromise(Effect.either(decodeConfigAfterLoad(config, schema)))
+      const result = await Effect.runPromise(
+        Effect.either(decodeConfigAfterLoad(config, schema as any)),
+      )
 
       expect(result._tag).toBe('Right')
       if (result._tag === 'Right') {
@@ -449,7 +500,7 @@ describe('validation', () => {
     })
 
     it('should fail for invalid data', async () => {
-      const config = { name: 'John', age: 'not-a-number' }
+      const config = { name: 'John', age: 'not-a-number' } as never
       const schema = Schema.Struct({
         name: Schema.String,
         age: Schema.Number,
@@ -476,13 +527,15 @@ describe('validation', () => {
     })
 
     it('should handle optional fields', async () => {
-      const config = { name: 'John' }
+      const config = { name: 'John' } as { name: string; age?: number }
       const schema = Schema.Struct({
         name: Schema.String,
         age: Schema.optionalWith(Schema.Number, { default: () => 0 }),
       })
 
-      const result = await Effect.runPromise(Effect.either(decodeConfigAfterLoad(config, schema)))
+      const result = await Effect.runPromise(
+        Effect.either(decodeConfigAfterLoad(config, schema as any)),
+      )
 
       expect(result._tag).toBe('Right')
       if (result._tag === 'Right') {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
@@ -8,7 +8,10 @@ import {
   BrowserStorageUnavailableError,
   BrowserStorageQuotaExceededError,
   BrowserStorageAccessDeniedError,
+  type ConfigError,
 } from '../../src/errors'
+
+import { expectSome } from '../../test/test-utils'
 
 // Mock localStorage
 class MockLocalStorage {
@@ -128,7 +131,7 @@ describe('LocalStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 16 })
     })
@@ -146,7 +149,7 @@ describe('LocalStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({ theme: 'light', fontSize: 14 })
     })
@@ -168,7 +171,7 @@ describe('LocalStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 14 })
     })
@@ -187,12 +190,12 @@ describe('LocalStorage', () => {
         yield* storage.save({ theme: 'dark' } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageUnavailableError)
-        expect(result.left.storageType).toBe('localStorage')
+        expect((result.left as any).storageType).toBe('localStorage')
       }
     })
 
@@ -208,12 +211,12 @@ describe('LocalStorage', () => {
         yield* storage.save({ theme: 'dark' } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageQuotaExceededError)
-        expect(result.left.storageType).toBe('localStorage')
+        expect((result.left as any).storageType).toBe('localStorage')
       }
     })
 
@@ -229,12 +232,12 @@ describe('LocalStorage', () => {
         yield* storage.save({ theme: 'dark' } as any)
       })
 
-      const result = await Effect.runPromise(Effect.either(Effect.provide(program, layer)))
+      const result = await Effect.runPromise(Effect.either(Effect.provide(program as any, layer)))
 
       expect(result._tag).toBe('Left')
       if (result._tag === 'Left') {
         expect(result.left).toBeInstanceOf(BrowserStorageAccessDeniedError)
-        expect(result.left.storageType).toBe('localStorage')
+        expect((result.left as any).storageType).toBe('localStorage')
       }
     })
   })
@@ -263,7 +266,7 @@ describe('LocalStorage', () => {
         return loaded
       })
 
-      const result = await Effect.runPromise(Effect.provide(program, layer))
+      const result = await Effect.runPromise(Effect.provide(program as any, layer))
 
       expect(result).toEqual({ theme: 'dark', fontSize: 16 })
     })

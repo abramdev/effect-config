@@ -1,12 +1,24 @@
 # effect-config
 
-[![npm version](https://badge.fury.io/js/effect-config.svg)](https://www.npmjs.com/package/effect-config) [![npm downloads](https://img.shields.io/npm/dm/effect-config)](https://www.npmjs.com/package/effect-config) [![License](https://img.shields.io/npm/l/effect-config)](LICENSE) [![Build Status](https://github.com/abramdev/effect-config/workflows/CI/badge.svg)](https://github.com/abramdev/effect-config/actions) [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)](https://www.typescriptlang.org/) [![Effect](https://img.shields.io/badge/Effect-3.19-7B64ED)](https://github.com/Effect-TS/effect) [![node-current](https://img.shields.io/node/v/effect-config)](https://nodejs.org/)
+[![npm version](https://badge.fury.io/js/effect-config.svg)](https://www.npmjs.com/package/effect-config) [![npm downloads](https://img.shields.io/npm/dm/effect-config)](https://www.npmjs.com/package/effect-config) [![License](https://img.shields.io/npm/l/effect-config)](LICENSE) [![Build Status](https://github.com/abramdev/effect-config/workflows/CI/badge.svg)](https://github.com/abramdev/effect-config/actions) [![Coverage](https://img.shields.io/badge/coverage-88.54%25-success)](https://github.com/abramdev/effect-config/actions) [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)](https://www.typescriptlang.org/) [![Effect](https://img.shields.io/badge/Effect-3.19-7B64ED)](https://github.com/Effect-TS/effect) [![node-current](https://img.shields.io/node/v/effect-config)](https://nodejs.org/)
 
 🌐 [English](./README.md) | [中文](./README-zh-CN.md)
 
 > **⚠️ Beta Warning: This project is currently in beta and is not recommended for production use.**
 
 A configuration management library based on Effect JS, providing type-safe configuration persistence for Node.js, browsers, and edge environments.
+
+## Platform Support
+
+`effect-config` works seamlessly across multiple platforms with appropriate storage backends:
+
+| Platform    | Storage Backends                            | Usage                                |
+| ----------- | ------------------------------------------- | ------------------------------------ |
+| **Node.js** | FileSystemStorage, MemoryStorage            | Default for server-side applications |
+| **Browser** | LocalStorage, SessionStorage, MemoryStorage | For web applications                 |
+| **Edge**    | MemoryStorage, Custom Storage               | For serverless/edge functions        |
+
+The `makeConfigService` function automatically selects the appropriate storage based on your environment.
 
 ## Features
 
@@ -47,6 +59,38 @@ bun add effect-config
 
 ## Usage
 
+### Quick Start (Node.js)
+
+```typescript
+import { makeConfigService } from 'effect-config'
+import * as Effect from 'effect/Effect'
+
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({})
+  yield* config.set('theme', 'dark')
+})
+
+Effect.runPromise(program)
+```
+
+### Quick Start (Browser)
+
+```typescript
+import { makeConfigService, LocalStorageLive } from 'effect-config'
+import * as Effect from 'effect/Effect'
+
+const program = Effect.gen(function* () {
+  const config = yield* makeConfigService({
+    configName: 'myapp',
+  })
+  yield* config.set('theme', 'dark')
+})
+
+Effect.runPromise(Effect.provide(program, LocalStorageLive()))
+```
+
+## Usage
+
 ### Configuration Options
 
 Basic configuration options for `makeConfigService`:
@@ -64,6 +108,8 @@ Basic configuration options for `makeConfigService`:
 - `defaults`: Default config values (applied when config file doesn't exist)
 - `autoSave`: Enable auto-save after config modifications (default: `true`). Set to `false` and manually call `save()` when needed
 - `debounceMs`: Auto-save debounce in milliseconds (default: `0`). Higher values reduce file I/O for frequent changes
+- `fsync`: Sync file changes to disk immediately (default: `true`). Safe atomic writes are enabled by default
+- `enableMigration`: Enable/disable automatic migration execution (default: `true`)
 
 **Watch & Events:**
 
@@ -287,7 +333,7 @@ const program = Effect.gen(function* () {
 
 **Encryption Options:**
 
-- `encryptionKey`: Encryption key (string or 32-byte `Uint8Array`). Used for AES-256-GCM encryption of config file or sensitive fields
+- `encryptionKey`: Encryption key wrapped with `Redacted.Redacted` type to prevent accidental leakage to logs. Use `Redacted.make()` to create from a string, or read from `Config.redacted()`
 - `schema`: Effect Schema for validation. Required for field-level encryption when using `SENSITIVE_FIELD` annotations
 
 **File Format** (with field-level encryption):
@@ -618,15 +664,17 @@ import {
   makeConfigService,
   FileSystemStorageLive,
   MemoryStorageLive,
-  StorageTag,
+  LocalStorageLive,
+  SessionStorageLive,
 } from 'effect-config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
 // Use file system storage with custom path
-const storageLayer = FileSystemStorageLive<AppConfig>({
+const fileStorageLayer = FileSystemStorageLive<AppConfig>({
+  cwd: '/path/to/config',
   configName: 'app',
-  path: '/path/to/config.json',
+  fileExtension: 'json',
 })
 
 const program = Effect.gen(function* () {
@@ -634,14 +682,29 @@ const program = Effect.gen(function* () {
   return config
 })
 
-Effect.runPromise(program.pipe(Effect.provide(storageLayer)))
+Effect.runPromise(program.pipe(Effect.provide(fileStorageLayer)))
 
 // Or use in-memory storage (for testing)
 const memoryStorageLayer = MemoryStorageLive<AppConfig>({
-  initialConfig: { theme: 'light' },
+  theme: 'light',
+  language: 'en',
 })
 
 Effect.runPromise(program.pipe(Effect.provide(memoryStorageLayer)))
+
+// Or use browser localStorage
+const localStorageLayer = LocalStorageLive<AppConfig>({
+  configName: 'myapp',
+})
+
+Effect.runPromise(program.pipe(Effect.provide(localStorageLayer)))
+
+// Or use browser sessionStorage
+const sessionStorageLayer = SessionStorageLive<AppConfig>({
+  configName: 'myapp',
+})
+
+Effect.runPromise(program.pipe(Effect.provide(sessionStorageLayer)))
 ```
 
 ## API
@@ -929,13 +992,7 @@ export {
   SessionStorageLive,
   StorageTag,
 
-  // Storage types
-  type FileSystemStorageConfig,
-  type BrowserStorageConfig,
-  type BrowserStorageType,
-  type WebStorage,
-  type LocalStorageConfig,
-  type SessionStorageConfig,
+  // Storage type
   Storage,
 
   // File operations
@@ -944,12 +1001,21 @@ export {
   saveConfigToFile,
   writeFileAtomic,
   writeFileAtomicWithDedup,
+  isFlatValue,
   type WriteFileAtomicOptions,
 
   // Encryption (full-file)
   deriveKey,
+  deriveKeyFromRedacted,
   encrypt,
   decrypt,
+
+  // Encryption mode detection
+  detectEncryptionMode,
+  addVersionToData,
+  createFullEncryptionContainer,
+  createFieldEncryptionContainer,
+  type EncryptionMode,
 
   // Field-level encryption
   SENSITIVE_FIELD,
@@ -965,8 +1031,8 @@ export {
   validateMigrationChain,
   validateVersion,
   DEFAULT_VERSION_FIELD,
-  type MigrationMap,
   type VersionMigration,
+  type MigrationMap,
 
   // Validation
   validateFlatStructure,
@@ -981,8 +1047,22 @@ export {
   extractBaseSchema,
   createVersionSchemas,
 
+  // JSON utilities
+  jsonParse,
+  jsonSerialize,
+  parseJsonString,
+  parseJsonObject,
+
+  // Config validation
+  validateConfigForSave,
+  decodeConfigAfterLoad,
+
+  // Migration pipeline
+  configMigrationPipeline,
+
   // Types
   Config,
+  ConfigService,
   ConfigOptions,
   ConfigLayerEntry,
   ConfigLayerPolicy,
@@ -992,12 +1072,10 @@ export {
   ConfigComposerService,
   ConfigComposerWriteOptions,
   FlatConfigValue,
-  ConfigChangeEvent,
   OnDidChangeCallback,
   OnDidAnyChangeCallback,
   OnDidComposerChangeCallback,
   Unsubscribe,
-  MigrationFunction,
 
   // Error types
   ConfigError,
@@ -1008,12 +1086,12 @@ export {
   FileWriteError,
   FileWatchError,
   ValidationError,
-  ComposerError,
   DataValidationError,
   TypeValidationError,
   RequiredFieldError,
   ConfigValidationErrors,
   ConfigValidationError,
+  ComposerError,
   LayerWriteDeniedError,
   SerializationError,
   JsonParseError,
@@ -1027,11 +1105,6 @@ export {
   MigrationError,
   MigrationParseError,
   MigrationStepError,
-  BrowserStorageError,
-  BrowserStorageUnavailableError,
-  BrowserStorageQuotaExceededError,
-  BrowserStorageAccessDeniedError,
-  BrowserStorageWatchError,
 }
 ```
 
@@ -1047,10 +1120,50 @@ Your support helps keep this project maintained and updated. Thank you! 🙏
 
 MIT
 
+## Examples
+
+Check out the [`example`](./example/) directory for comprehensive usage examples:
+
+- [Basic Usage](./example/basic/01-simple-usage.ts) - Simple config setup
+- [With Options](./example/basic/02-with-options.ts) - Advanced configuration
+- [Events](./example/basic/03-events.ts) - Change notifications
+- [Streams](./example/basic/04-streams.ts) - Real-time streams
+- [Batch Operations](./example/basic/05-batch-operations.ts) - Batch updates
+- [Schema Validation](./example/advanced/01-schema-validation.ts) - Type-safe validation
+- [Migrations](./example/advanced/02-migrations.ts) - Version management
+- [Encryption](./example/advanced/03-encryption.ts) - Data security
+- [Composer](./example/advanced/04-composer.ts) - Layered config
+- [Custom Serialization](./example/advanced/05-custom-serialization.ts) - Custom formats
+- [Storage Abstraction](./example/advanced/06-storage-abstraction.ts) - Storage backends
+
+**Run examples:**
+
+```bash
+cd example
+bun install
+bun run
+```
+
 ## Contributing
 
 Contributions are welcome! Please ensure:
 
-- All tests pass
-- Code follows the project's style guidelines
+- All tests pass (`bun test`)
+- Code passes linting (`bun run lint`)
+- Code passes type checking (`bun run typecheck`)
+- Code follows the project's style guidelines (see [AGENTS.md](./AGENTS.md))
 - Changes include appropriate type definitions
+- New features include tests
+- Documentation is updated for API changes
+
+**Development commands:**
+
+```bash
+bun run dev              # Watch mode
+bun test                 # Run all tests
+bun test --coverage      # With coverage
+bun run lint             # Lint check
+bun run lint:fix         # Auto-fix
+bun run fmt              # Format code
+bun run typecheck        # Type check
+```

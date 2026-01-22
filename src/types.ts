@@ -27,26 +27,29 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly projectName?: string
   readonly projectVersion?: string
 
-  /** 文件系统目录路径，仅适用于 FileSystemStorage */
+  /** File system directory path, only applicable to FileSystemStorage */
   readonly cwd?: string
 
   /**
-   * 加密密钥，使用 Redacted 包装以防止意外泄露到日志中
+   * Encryption key, wrapped with Redacted to prevent accidental leakage to logs
    *
-   * **注意**：浏览器存储（LocalStorage/SessionStorage）暂不支持加密
+   * **Note**: Browser storage (LocalStorage/SessionStorage) does not support encryption yet
    *
    * @example
    * ```ts
-   * // 从环境变量创建（推荐）
+   * // Create from environment variable (recommended)
    * encryptionKey: Redacted.make("my-secret-key")
    *
-   * // 或者从 Config.redacted 读取
+   * // Or read from Config.redacted
    * const encryptionKey = yield* Config.redacted("ENCRYPTION_KEY")
+   *
+   * // Or use string directly (not recommended, for testing only)
+   * encryptionKey: "my-secret-key"
    * ```
    */
-  readonly encryptionKey?: Redacted.Redacted
+  readonly encryptionKey?: Redacted.Redacted | string | Uint8Array
 
-  /** 文件扩展名，仅适用于 FileSystemStorage */
+  /** File extension, only applicable to FileSystemStorage */
   readonly fileExtension?: string
 
   readonly watch?: boolean
@@ -60,7 +63,7 @@ export interface ConfigOptions<T extends Record<string, unknown>> {
   readonly serialize?: (data: T) => Effect.Effect<string, never>
   readonly deserialize?: (data: string) => Effect.Effect<T, ConfigError>
 
-  /** 是否同步文件到磁盘，仅适用于 FileSystemStorage */
+  /** Whether to sync file to disk, only applicable to FileSystemStorage */
   readonly fsync?: boolean
 }
 
@@ -94,12 +97,12 @@ export interface Storage<T extends Record<string, unknown>, R = never> {
 }
 
 /**
- * 配置服务接口
+ * Configuration service interface
  *
- * 定义配置服务对外暴露的能力边界。
+ * Defines the capability boundary exposed by the configuration service.
  *
- * @template T - 配置类型
- * @template R - 依赖环境类型
+ * @template T - Configuration type
+ * @template R - Environment dependency type
  */
 export interface ConfigService<T extends Record<string, unknown>, R = never> {
   readonly get: (key: string) => Effect.Effect<Option.Option<FlatConfigValue>, never, R>
@@ -252,11 +255,11 @@ export interface ConfigComposerService<T extends Record<string, unknown>, R = ne
 }
 
 /**
- * 配置服务类型别名
+ * Configuration service type alias
  *
- * 与 ConfigService 保持一致，便于平滑迁移。
+ * Consistent with ConfigService for smooth migration.
  *
- * @template T - 配置类型
- * @template R - 依赖环境类型
+ * @template T - Configuration type
+ * @template R - Environment dependency type
  */
 export type Config<T extends Record<string, unknown>, R = never> = ConfigService<T, R>

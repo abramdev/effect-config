@@ -1,80 +1,80 @@
 #!/usr/bin/env bun
 /**
- * 快速运行示例的脚本
+ * Quick script to run examples
  *
- * 用法:
- *   bun run-examples.ts              # 列出所有示例
- *   bun run-examples.ts basic:01     # 运行指定示例
- *   bun run-examples.ts all          # 运行所有示例
+ * Usage:
+ *   bun run-examples.ts              # List all examples
+ *   bun run-examples.ts basic:01     # Run a specific example
+ *   bun run-examples.ts all          # Run all examples
  */
 
 import { $ } from 'bun'
 
 const examples = {
-  // 基础示例
+  // Basic examples
   'basic:01': {
-    name: '简单的配置服务',
+    name: 'Simple config service',
     file: 'basic/01-simple-usage.ts',
-    description: '展示基本的配置读写操作',
+    description: 'Shows basic config read and write operations',
   },
   'basic:02': {
-    name: '带选项的配置服务',
+    name: 'Config service with options',
     file: 'basic/02-with-options.ts',
-    description: '展示默认值、防抖、文件监听等选项',
+    description: 'Shows default values, debounce, file watching, etc.',
   },
   'basic:03': {
-    name: '事件监听',
+    name: 'Event listeners',
     file: 'basic/03-events.ts',
-    description: '展示如何监听配置变化事件',
+    description: 'Shows how to listen to config change events',
   },
   'basic:04': {
     name: 'Stream API',
     file: 'basic/04-streams.ts',
-    description: '展示如何使用 Stream 处理配置变化流',
+    description: 'Shows how to use Stream to handle config change streams',
   },
   'basic:05': {
-    name: '批量操作',
+    name: 'Batch operations',
     file: 'basic/05-batch-operations.ts',
-    description: '展示批量设置和更新配置',
+    description: 'Shows batch setting and updating config',
   },
 
-  // 高级示例
+  // Advanced examples
   'advanced:01': {
-    name: 'Schema 验证',
+    name: 'Schema validation',
     file: 'advanced/01-schema-validation.ts',
-    description: '展示如何使用 Schema 进行配置验证',
+    description: 'Shows how to use Schema for config validation',
   },
   'advanced:02': {
-    name: '配置迁移',
+    name: 'Config migration',
     file: 'advanced/02-migrations.ts',
-    description: '展示版本化的配置迁移系统',
+    description: 'Shows versioned config migration system',
   },
   'advanced:03': {
-    name: '加密',
+    name: 'Encryption',
     file: 'advanced/03-encryption.ts',
-    description: '展示全文件加密和字段级加密',
+    description: 'Shows full file encryption and field-level encryption',
   },
   'advanced:04': {
     name: 'Config Composer',
     file: 'advanced/04-composer.ts',
-    description: '展示多层配置组合器',
+    description: 'Shows multi-layer config composer',
   },
   'advanced:05': {
-    name: '自定义序列化',
+    name: 'Custom serialization',
     file: 'advanced/05-custom-serialization.ts',
-    description: '展示自定义序列化和反序列化',
+    description: 'Shows custom serialization and deserialization',
   },
   'advanced:06': {
-    name: '存储抽象层',
+    name: 'Storage abstraction',
     file: 'advanced/06-storage-abstraction.ts',
-    description: '展示不同的存储后端',
+    description: 'Shows different storage backends',
   },
 }
 
-// 列出所有示例
+// List all examples
 function listExamples() {
-  console.log('\n📚 effect-config 示例列表\n')
-  console.log('基础示例:\n')
+  console.log('\n📚 effect-config Example List\n')
+  console.log('Basic Examples:\n')
   Object.entries(examples)
     .filter(([key]) => key.startsWith('basic:'))
     .forEach(([key, value]) => {
@@ -84,7 +84,7 @@ function listExamples() {
       console.log('')
     })
 
-  console.log('高级示例:\n')
+  console.log('Advanced Examples:\n')
   Object.entries(examples)
     .filter(([key]) => key.startsWith('advanced:'))
     .forEach(([key, value]) => {
@@ -94,37 +94,37 @@ function listExamples() {
       console.log('')
     })
 
-  console.log('用法:')
+  console.log('Usage:')
   console.log('  bun run-examples.ts <example-key>')
   console.log('  bun run-examples.ts all')
   console.log('')
 }
 
-// 运行指定示例
+// Run specific example
 async function runExample(key: string) {
   const example = examples[key as keyof typeof examples]
 
   if (!example) {
-    console.error(`❌ 未找到示例: ${key}`)
-    console.log('\n运行 "bun run-examples.ts" 查看所有可用示例\n')
+    console.error(`❌ Example not found: ${key}`)
+    console.log('\nRun "bun run-examples.ts" to see all available examples\n')
     process.exit(1)
   }
 
-  console.log(`\n▶️  运行示例: ${example.name}`)
-  console.log(`   文件: ${example.file}`)
-  console.log(`   描述: ${example.description}\n`)
+  console.log(`\n▶️  Running example: ${example.name}`)
+  console.log(`   File: ${example.file}`)
+  console.log(`   Description: ${example.description}\n`)
 
   try {
     await $`bun ${example.file}`
   } catch (error) {
-    console.error(`\n❌ 运行示例失败: ${error}\n`)
+    console.error(`\n❌ Failed to run example: ${error}\n`)
     process.exit(1)
   }
 }
 
-// 运行所有示例
+// Run all examples
 async function runAllExamples() {
-  console.log('\n🚀 运行所有示例...\n')
+  console.log('\n🚀 Running all examples...\n')
 
   for (const [key, example] of Object.entries(examples)) {
     console.log(`\n▶️  [${key}] ${example.name}`)
@@ -134,17 +134,17 @@ async function runAllExamples() {
     try {
       await $`bun ${example.file}`
     } catch (error) {
-      console.error(`❌ 示例 ${key} 运行失败: ${error}`)
+      console.error(`❌ Example ${key} failed: ${error}`)
     }
 
-    // 等待一下，让示例完成清理
+    // Wait a moment for the example to complete cleanup
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
 
-  console.log('\n✅ 所有示例运行完成！\n')
+  console.log('\n✅ All examples completed!\n')
 }
 
-// 主函数
+// Main function
 async function main() {
   const args = process.argv.slice(2)
 

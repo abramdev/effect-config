@@ -1,10 +1,6 @@
-import type { ConfigOptions, Storage } from '../types'
+import type { ConfigOptions } from '../types'
 import type { ConfigError } from '../errors'
-import {
-  makeBrowserStorage,
-  type BrowserStorageConfig,
-  type WebStorage,
-} from './BrowserStorage'
+import { makeBrowserStorage, type BrowserStorageConfig, type WebStorage } from './BrowserStorage'
 import {
   BrowserStorageUnavailableError,
   BrowserStorageQuotaExceededError,
@@ -16,30 +12,30 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
 /**
- * SessionStorage 配置接口
+ * SessionStorage configuration interface
  */
 export interface SessionStorageConfig {
-  /** 存储键名，用于标识配置在 sessionStorage 中的键 */
+  /** Storage key name, used to identify configuration in sessionStorage */
   readonly storageKey: string
 }
 
 /**
- * 获取 sessionStorage 实例
+ * Get sessionStorage instance
  *
- * 检查浏览器环境并返回可用的 sessionStorage 实例。
+ * Checks browser environment and returns available sessionStorage instance.
  *
- * @returns sessionStorage 实例
+ * @returns sessionStorage instance
  */
 const getSessionStorage = (): Effect.Effect<WebStorage, ConfigError> => {
   return Effect.try({
     try: () => {
-      // 检查是否在浏览器环境中（通过 typeof 检查全局对象）
+      // Check if in browser environment (via typeof check on global object)
       const globalWindow = typeof globalThis !== 'undefined' ? globalThis : undefined
       const hasWindow = globalWindow && typeof (globalWindow as any).sessionStorage !== 'undefined'
 
       if (!hasWindow) {
         throw new BrowserStorageUnavailableError({
-          message: '浏览器环境不可用，无法访问 sessionStorage API',
+          message: 'Browser environment unavailable, cannot access sessionStorage API',
           storageType: 'sessionStorage',
           cause: undefined,
         })
@@ -47,30 +43,30 @@ const getSessionStorage = (): Effect.Effect<WebStorage, ConfigError> => {
 
       const storage = (globalWindow as any).sessionStorage as WebStorage
 
-      // 测试 sessionStorage 是否真正可用
+      // Test if sessionStorage is actually available
       try {
         const testKey = '__sessionStorage_test__'
         storage.setItem(testKey, 'test')
         storage.removeItem(testKey)
       } catch (error) {
-        // 通过鸭子类型检测 DOMException
+        // Detect DOMException via duck typing
         const err = error as { name?: string; code?: number }
         if (err.code === 22 || err.name === 'QuotaExceededError') {
           throw new BrowserStorageQuotaExceededError({
-            message: 'sessionStorage 配额已满或被禁用',
+            message: 'sessionStorage quota exceeded or disabled',
             storageType: 'sessionStorage',
             cause: error,
           })
         }
         if (err.code === 18 || err.name === 'SecurityError') {
           throw new BrowserStorageAccessDeniedError({
-            message: 'sessionStorage 访问被拒绝（可能在隐私模式下）',
+            message: 'sessionStorage access denied (possibly in privacy mode)',
             storageType: 'sessionStorage',
             cause: error,
           })
         }
         throw new BrowserStorageUnavailableError({
-          message: '无法访问 sessionStorage',
+          message: 'Cannot access sessionStorage',
           storageType: 'sessionStorage',
           cause: error,
         })
@@ -83,36 +79,36 @@ const getSessionStorage = (): Effect.Effect<WebStorage, ConfigError> => {
 }
 
 /**
- * SessionStorage 存储实现
+ * SessionStorage storage implementation
  *
- * 使用浏览器的 sessionStorage API 作为配置存储后端。
+ * Uses browser's sessionStorage API as configuration storage backend.
  *
- * **特点**：
- * - 数据仅在当前会话（标签页）有效，关闭标签页后清除
- * - 数据仅在创建它们的标签页/窗口中可见
- * - 存储空间限制通常为 5-10MB
- * - 只能存储字符串，自动进行 JSON 序列化/反序列化
- * - 支持 Schema 验证和数据迁移
+ * **Features**:
+ * - Data only valid in current session (tab), cleared after tab closes
+ * - Data only visible in tab/window that created it
+ * - Storage limit typically 5-10MB
+ * - Can only store strings, automatically performs JSON serialization/deserialization
+ * - Supports Schema validation and data migration
  *
- * **使用场景**：
- * - 临时会话状态（如向导流程、临时设置）
- * - 页面级别的临时配置
- * - 不需要持久化的临时数据
- * - 隐私敏感的临时数据（关闭后自动清除）
+ * **Use cases**:
+ * - Temporary session state (e.g., wizard flow, temporary settings)
+ * - Page-level temporary configuration
+ * - Temporary data that doesn't need persistence
+ * - Privacy-sensitive temporary data (automatically cleared after close)
  *
- * **注意**：
- * - 不支持加密（浏览器环境建议使用其他加密机制）
- * - sessionStorage 是同步 API，但通常操作很快
- * - 新标签页/窗口不会继承现有标签页的 sessionStorage
- * - 在隐私模式（无痕模式）下，sessionStorage 可能被禁用
- * - watch 功能暂不可用（需要在浏览器环境中直接使用 storage 事件）
+ * **Note**:
+ * - Does not support encryption (recommend using other encryption mechanisms in browser environment)
+ * - sessionStorage is synchronous API, but operations are usually fast
+ * - New tabs/windows don't inherit existing tab's sessionStorage
+ * - sessionStorage may be disabled in private mode (incognito mode)
+ * - watch functionality not yet available (need to use storage events directly in browser environment)
  *
  * @example
  * ```ts
  * import { SessionStorageLive } from './storage'
  * import { Schema } from '@effect/schema'
  *
- * // 定义配置类型
+ * // Define configuration type
  * interface Config {
  *   wizardStep: number
  *   tempSettings: {
@@ -127,14 +123,14 @@ const getSessionStorage = (): Effect.Effect<WebStorage, ConfigError> => {
  *   }),
  * })
  *
- * // 创建 Layer
+ * // Create Layer
  * const storageLayer = SessionStorageLive<Config>({
  *   storageKey: 'my-app-session-config',
  *   schema: ConfigSchema,
  *   configName: 'my-app',
  * })
  *
- * // 使用
+ * // Use
  * const program = Effect.gen(function* () {
  *   const storage = yield* StorageTag
  *   const config = yield* storage.load(
@@ -152,11 +148,11 @@ const getSessionStorage = (): Effect.Effect<WebStorage, ConfigError> => {
  */
 
 /**
- * 创建 SessionStorage 存储服务的 Layer
+ * Create SessionStorage storage service Layer
  *
- * @template T - 配置类型
- * @param options - 配置选项
- * @returns 存储服务的 Layer
+ * @template T - Configuration type
+ * @param options - Configuration options
+ * @returns Layer for storage service
  *
  * @example
  * ```ts

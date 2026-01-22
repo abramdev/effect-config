@@ -16,22 +16,22 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 
 /**
- * 浏览器存储类型
+ * Browser storage type
  */
 export type BrowserStorageType = 'localStorage' | 'sessionStorage'
 
 /**
- * 浏览器存储配置接口
+ * Browser storage configuration interface
  */
 export interface BrowserStorageConfig {
-  /** 存储键名，用于标识配置在 Web Storage 中的键 */
+  /** Storage key name, used to identify configuration in Web Storage */
   readonly storageKey: string
-  /** 存储类型 */
+  /** Storage type */
   readonly storageType: BrowserStorageType
 }
 
 /**
- * Web Storage API 接口（用于类型标注，避免全局 DOM 依赖）
+ * Web Storage API interface (for type annotations, avoiding global DOM dependency)
  */
 export interface WebStorage {
   readonly length: number
@@ -43,20 +43,18 @@ export interface WebStorage {
 }
 
 /**
- * 转换 DOMException 为配置错误
+ * Convert DOMException to configuration error
  *
- * @param storageType - 存储类型
- * @param operation - 操作类型
- * @returns 错误转换函数
+ * @param storageType - Storage type
+ * @param operation - Operation type
+ * @returns Error conversion function
  */
 const convertDOMException =
   (storageType: BrowserStorageType, operation: 'read' | 'write' | 'delete') =>
   (error: unknown): ConfigError => {
-    // 检查是否是 DOMException（通过鸭子类型检测）
+    // Check if DOMException (via duck typing detection)
     const isDOMException =
-      error instanceof Object &&
-      'name' in error &&
-      ('code' in error || 'message' in error)
+      error instanceof Object && 'name' in error && ('code' in error || 'message' in error)
 
     if (!isDOMException) {
       return error as ConfigError
@@ -66,7 +64,7 @@ const convertDOMException =
 
     if (err.code === 22 || err.name === 'QuotaExceededError') {
       return new BrowserStorageQuotaExceededError({
-        message: `${storageType} 配额已满，无法完成 ${operation} 操作`,
+        message: `${storageType} quota exceeded, cannot complete ${operation} operation`,
         storageType,
         cause: error,
       })
@@ -74,35 +72,35 @@ const convertDOMException =
 
     if (err.code === 18 || err.name === 'SecurityError') {
       return new BrowserStorageAccessDeniedError({
-        message: `${storageType} 访问被拒绝，无法完成 ${operation} 操作`,
+        message: `${storageType} access denied, cannot complete ${operation} operation`,
         storageType,
         cause: error,
       })
     }
 
     return new BrowserStorageUnavailableError({
-      message: `${storageType} 不可用: ${String(error)}`,
+      message: `${storageType} unavailable: ${String(error)}`,
       storageType,
       cause: error,
     })
   }
 
 /**
- * 创建浏览器存储服务
+ * Create browser storage service
  *
- * 提供基于 Web Storage API 的配置存储功能的工厂函数。
- * 支持 Schema 验证、迁移，但不支持加密（浏览器环境建议使用其他加密机制）。
+ * Factory function providing Web Storage API-based configuration storage.
+ * Supports Schema validation and migration, but not encryption (recommend using other encryption mechanisms in browser environment).
  *
- * **注意**：
- * - LocalStorage: 数据持久化存储，除非用户手动清除
- * - SessionStorage: 数据仅在当前会话（标签页）有效，关闭后清除
- * - 存储空间限制通常为 5-10MB
- * - 只能存储字符串，需要 JSON 序列化
- * - 同步 API，操作会阻塞主线程（但通常很快）
+ * **Note**:
+ * - LocalStorage: Persistent data storage, unless user manually clears
+ * - SessionStorage: Data only valid in current session (tab), cleared after close
+ * - Storage limit typically 5-10MB
+ * - Can only store strings, requires JSON serialization
+ * - Synchronous API, operations block main thread (but usually fast)
  *
- * @param config - 存储配置
- * @param getWebStorage - 获取 Web Storage 实例的函数
- * @returns 浏览器存储服务
+ * @param config - Storage configuration
+ * @param getWebStorage - Function to get Web Storage instance
+ * @returns Browser storage service
  */
 export const makeBrowserStorage = <T extends Record<string, unknown>>(
   config: BrowserStorageConfig,
@@ -113,14 +111,14 @@ export const makeBrowserStorage = <T extends Record<string, unknown>>(
 
   return {
     /**
-     * 从浏览器存储加载配置
+     * Load configuration from browser storage
      *
-     * 读取并解析存储的配置，支持 Schema 验证和迁移。
+     * Reads and parses stored configuration, supports Schema validation and migration.
      *
-     * @param defaults - 默认配置值，存储中没有数据时使用
-     * @param schema - 可选的配置验证 Schema
-     * @param options - 配置选项
-     * @returns 加载的配置数据
+     * @param defaults - Default configuration values, used when no data in storage
+     * @param schema - Optional configuration validation Schema
+     * @param options - Configuration options
+     * @returns Loaded configuration data
      */
     load: (
       defaults: T,
@@ -141,7 +139,7 @@ export const makeBrowserStorage = <T extends Record<string, unknown>>(
 
         let parsed: Record<string, unknown>
 
-        // 注意：浏览器存储暂不支持解密，如需加密请自行在应用层实现
+        // Note: Browser storage does not support decryption yet, implement encryption at application layer if needed
         if (options?.deserialize) {
           parsed = yield* options.deserialize(content)
         } else {
@@ -166,18 +164,15 @@ export const makeBrowserStorage = <T extends Record<string, unknown>>(
     },
 
     /**
-     * 保存配置到浏览器存储
+     * Save configuration to browser storage
      *
-     * 将配置序列化并写入存储。
+     * Serializes configuration and writes to storage.
      *
-     * @param config - 要保存的配置对象
-     * @param options - 配置选项
-     * @returns 保存操作完成后的 Effect
+     * @param config - Configuration object to save
+     * @param options - Configuration options
+     * @returns Effect after save operation completes
      */
-    save: (
-      configData: T,
-      options?: ConfigOptions<T>,
-    ): Effect.Effect<void, ConfigError> => {
+    save: (configData: T, options?: ConfigOptions<T>): Effect.Effect<void, ConfigError> => {
       return Effect.gen(function* () {
         const storage = yield* getWebStorage()
 
@@ -187,13 +182,17 @@ export const makeBrowserStorage = <T extends Record<string, unknown>>(
           `${storageType}:${storageKey}`,
         )
 
-        // 注意：浏览器存储暂不支持加密，如需加密请自行在应用层实现
+        // Note: Browser storage does not support encryption yet, implement encryption at application layer if needed
         let content: string
 
         if (options?.serialize) {
           content = yield* options.serialize(validatedConfig)
         } else {
-          content = yield* jsonSerialize(validatedConfig, `序列化配置失败 [${storageKey}]`, 2)
+          content = yield* jsonSerialize(
+            validatedConfig,
+            `Failed to serialize configuration [${storageKey}]`,
+            2,
+          )
         }
 
         yield* Effect.try({
@@ -204,22 +203,22 @@ export const makeBrowserStorage = <T extends Record<string, unknown>>(
     },
 
     /**
-     * 监听存储变更
+     * Watch for storage changes
      *
-     * 创建一个变更事件流，当其他标签页/窗口修改同一存储项时触发事件。
+     * Creates a change event stream that triggers when other tabs/windows modify the same storage item.
      *
-     * **注意**：
-     * - storage 事件仅在**其他**标签页/窗口修改存储时触发
-     * - 当前页面的修改不会触发事件
-     * - SessionStorage 只在同一标签页的不同 iframe/worker 间触发
+     * **Note**:
+     * - storage event only triggers when **other** tabs/windows modify storage
+     * - Modifications on current page do not trigger events
+     * - SessionStorage only triggers between different iframes/workers in same tab
      *
-     * @returns 存储变更事件 Stream
+     * @returns Storage change event Stream
      */
     watch: (): Stream.Stream<WatchEvent, ConfigError> => {
       return Stream.fromEffect(
         Effect.gen(function* () {
           return yield* new BrowserStorageWatchError({
-            message: `浏览器存储暂不支持 watch 功能，因为该项目未配置 DOM 类型支持。如需此功能，请在浏览器环境中直接使用 Web Storage API 的 storage 事件`,
+            message: `Browser storage does not support watch functionality yet, as this project is not configured with DOM type support. For this feature, please use Web Storage API's storage events directly in browser environment`,
             storageType: storageType,
             cause: undefined,
           }) as ConfigError

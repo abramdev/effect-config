@@ -9,8 +9,9 @@ export {
 export {
   FileSystemStorageLive,
   MemoryStorageLive,
-  FileSystemStorage,
-  MemoryStorage,
+  makeBrowserStorage,
+  LocalStorageLive,
+  SessionStorageLive,
 } from './storage'
 export { jsonParse, jsonSerialize, parseJsonString, parseJsonObject } from './json-utils'
 export { validateConfigForSave, decodeConfigAfterLoad } from './validation'
@@ -82,7 +83,7 @@ export type {
 export { StorageTag } from './types'
 
 // ============================================================================
-// 错误类型导出（所有错误类型）
+// Error type exports (all error types)
 // ============================================================================
 
 export type {

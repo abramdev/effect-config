@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'bun:test'
+import { expect, describe, it } from 'vitest'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Either from 'effect/Either'
@@ -27,15 +27,19 @@ const createConfigService = async <T extends Record<string, unknown>>(
   defaults: T,
   initialConfig?: T,
 ) => {
-  /** Initial data for memory storage. */
-  const storageData = (initialConfig ?? {}) as T
   /** Memory storage instance for the config layer. */
-  const storage = new MemoryStorage<T>(storageData)
+  const storage = new MemoryStorage<T>()
 
   /** Config service effect with storage injected. */
-  const configEffect = makeConfigService<T>({ defaults }).pipe(
-    Effect.provideService(StorageTag, storage),
-  )
+  const configEffect = Effect.gen(function* () {
+    const config = yield* makeConfigService<T>({ defaults }).pipe(
+      Effect.provideService(StorageTag, storage),
+    )
+    if (initialConfig) {
+      yield* config.set(initialConfig as any)
+    }
+    return config
+  })
 
   return Effect.runPromise(Effect.scoped(configEffect))
 }
